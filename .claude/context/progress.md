@@ -9,6 +9,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 ## coordinator
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
+- [x] done: Phase 3 E2E in Chrome (2026-12-07): dashboard, curriculum, idempotency chapter (3 Mermaid diagrams), mark read +20 XP, starter WA 1/20, reference AC 20/20 +50 XP, streak 1, no console errors. Learner tables reset afterwards.
 
 ## backend
 - [x] done: Scaffold Next.js 16 app in `web/` (TS, App Router, src/, ESLint, Tailwind) with Drizzle + postgres driver, db:generate/migrate/seed scripts reading the root `.env`
