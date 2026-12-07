@@ -33,4 +33,4 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
 - [x] done: Pilot exercise `content/exercises/idempotency-key-store/` (20 cases, 17 hidden; reference solution passes, starter and 7 bug mutants fail)
 - [ ] P3: Chapters + exercises in course order (category 01 topic 01, 02, ...), in batches
-- [~] P3 batch 1: backend-architecture 01-03 (monolith-vs-microservices, modular-monolith, api-gateway)
+- [x] done: P3 batch 1 (course order): chapters monolith-vs-microservices, modular-monolith, api-gateway (11 Mermaid diagrams, parser-validated) + exercises module-boundary-checker (17 cases) and api-gateway-router (14 cases), both reference solutions AC through the real judge, starters WA, 29 bug mutants caught
