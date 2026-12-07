@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: course
+      POSTGRES_PASSWORD: course
+      POSTGRES_DB: course
+    ports:
+      - "5433:5432" # 5433: your system Postgres already uses 5432
+    volumes:
+      - pgdata:/var/lib/postgresql
+volumes:
+  pgdata:
