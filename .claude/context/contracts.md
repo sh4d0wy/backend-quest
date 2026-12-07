@@ -3,7 +3,7 @@
 The source of truth for every interface between agents. Whoever owns the interface keeps its section current in the same task that changes the code.
 
 ## REST API (owner: backend)
-Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D13).
+Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
 
 **Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `internal` (500).
 
@@ -69,18 +69,21 @@ interface Stats {
 ```
 - **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount`.
 - **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`. Each awarded once (D9).
-- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise). `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D13.
+- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise). `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
 
 ## Database schema summary (owner: backend)
 Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Single learner, no users table. Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. User-state FKs are ON DELETE NO ACTION, so a re-seed can't silently delete progress.
 
+**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/categories.json`, the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
+
 | Table | Key columns | Notes |
 |-------|-------------|-------|
-| `chapters` | `id` serial PK, `slug` unique, `title`, `category`, `is_must`, `position` (order within category), `created_at`, `updated_at` | Metadata synced from `content/` by the seed; the body stays in the file. |
-| `exercises` | `id` serial PK, `slug` unique, `chapter_id` -> chapters, `title`, `position` (order within chapter), `created_at`, `updated_at` | Metadata synced from `content/exercises/<slug>/`. |
+| `categories` | `slug` text PK, `title`, `position` (course order), `topic_count`, `must_count` | Synced from `content/categories.json`. |
+| `chapters` | `id` serial PK, `slug` unique, `title`, `category` (= categories.slug, no FK), `is_must`, `position` (order within category), `available`, `xp`, `summary` (null), `reading_minutes` (null), `created_at`, `updated_at` | One row per curriculum topic (D16). `available` = the chapter file exists; `summary`/`reading_minutes` are null until then, `xp` defaults to 20 MUST / 10 other. The body stays in the file. |
+| `exercises` | `id` serial PK, `slug` unique, `chapter_id` -> chapters, `title`, `position` (index in the chapter's `exercises` list, 1000 if unlisted), `difficulty`, `xp`, `created_at`, `updated_at` | Synced from `content/exercises/<slug>/problem.md` (dirs without `problem.md` are skipped). |
 | `chapter_progress` | `chapter_id` PK -> chapters, `read_at` | One row per chapter marked read. |
-| `submissions` | `id` serial PK, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (per-test results as returned by the judge), `created_at`, `judged_at` | Inserted before judging, updated with the verdict after. An exercise is solved iff it has a submission with verdict AC. |
-| `activity_days` | `day` date PK, `created_at` | One row per calendar day with activity; streak = run of consecutive days. Day boundary/timezone: decided in backend P2. |
+| `submissions` | `id` serial PK, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (the whole JudgeResult, null = pending), `created_at`, `judged_at` | Inserted before judging, updated with the verdict after. An exercise is solved iff it has a submission with verdict AC. |
+| `activity_days` | `day` date PK, `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
 | `xp_events` | `id` serial PK, `amount`, `reason` (e.g. `chapter_read`, `exercise_solved`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `created_at` | Total XP = sum(amount). UNIQUE NULLS NOT DISTINCT (reason, chapter_id, exercise_id): each award happens at most once. |
 
 ## Exercise & test-case format (owner: judge; content writes files in this format)

@@ -7,6 +7,8 @@ if (existsSync("../.env")) process.loadEnvFile("../.env");
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // judge ships TypeScript source (judge/src/index.ts).
+  transpilePackages: ["judge"],
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -1,2 +1,155 @@
-// shortcut: stub only, real sync of content/ metadata into the DB is backend task P2.
-console.log("db:seed: nothing to seed yet (content sync lands in P2)");
+// Syncs content metadata into the DB, upserting by slug. Re-runnable. Never deletes a row that has learner state (D9):
+// stale rows without it are deleted, stale rows with it stay (chapters become unavailable).
+// Sources: content/categories.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
+// chapter frontmatter (wins over curriculum.md), exercise problem.md frontmatter + tests.json.
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { and, eq, exists, inArray, not, notInArray, sql } from "drizzle-orm";
+import { loadExercise } from "judge";
+import { CONTENT_DIR, REPO_ROOT, SLUG, chapterFile, exerciseDir, readIfExists, splitFrontmatter } from "../server/content";
+import { db } from "./index";
+import { categories, chapterProgress, chapters, exercises, submissions, xpEvents } from "./schema";
+
+type Topic = { slug: string; title: string; category: string; order: number; must: boolean };
+
+function check(ok: unknown, where: string, msg: string): asserts ok {
+  if (!ok) throw new Error(`${where}: ${msg}`);
+}
+const isInt = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+const isStr = (v: unknown) => typeof v === "string" && v.length > 0;
+
+async function readCategories() {
+  const file = join(CONTENT_DIR, "categories.json");
+  const list = JSON.parse(await readFile(file, "utf8")) as { slug: string; title: string; order: number; topicCount: number; mustCount: number }[];
+  check(Array.isArray(list), file, "must be an array");
+  for (const c of list) {
+    check(SLUG.test(c.slug) && isStr(c.title) && isInt(c.order) && isInt(c.topicCount) && isInt(c.mustCount), file, `bad entry ${JSON.stringify(c)}`);
+  }
+  return list;
+}
+
+// Rows like `| 04 | ★ | Idempotency | idempotency |` (optional extra columns before the slug) under `## 03 Title (`category-slug`, ...)`.
+async function readCurriculum(): Promise<Topic[]> {
+  const topics: Topic[] = [];
+  let category = "";
+  for (const line of (await readFile(join(REPO_ROOT, ".claude/context/curriculum.md"), "utf8")).split("\n")) {
+    const h = /^## \d+ .*\(`([a-z0-9-]+)`/.exec(line);
+    if (h) category = h[1];
+    else if (line.startsWith("## ")) category = "";
+    const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+    if (!category || cells.length < 4 || !/^\d+$/.test(cells[0])) continue;
+    const slug = cells[cells.length - 1];
+    check(SLUG.test(slug), "curriculum.md", `bad slug in row: ${line}`);
+    topics.push({ slug, title: cells[2].replace(/^\(\?\)\s*/, ""), category, order: Number(cells[0]), must: cells[1] === "★" });
+  }
+  return topics;
+}
+
+async function readChapterFiles(categorySlugs: Set<string>) {
+  const out = new Map<string, Topic & { xp: number; summary: string; readingMinutes: number; exercises: string[] }>();
+  for (const category of await readdir(join(CONTENT_DIR, "chapters")).catch(() => [])) {
+    for (const name of await readdir(join(CONTENT_DIR, "chapters", category))) {
+      if (!name.endsWith(".md")) continue;
+      const where = `content/chapters/${category}/${name}`;
+      const fm = splitFrontmatter(await readFile(chapterFile(category, name.slice(0, -3)), "utf8")).data;
+      check(fm.slug === name.slice(0, -3) && SLUG.test(fm.slug as string), where, "slug must equal the filename");
+      check(fm.category === category && categorySlugs.has(category), where, "category must equal the directory and exist in categories.json");
+      check(isStr(fm.title) && isStr(fm.summary), where, "title and summary are required strings");
+      check(isInt(fm.order) && isInt(fm.xp) && isInt(fm.readingMinutes), where, "order, xp, readingMinutes must be integers");
+      check(typeof fm.must === "boolean", where, "must must be a boolean");
+      check(Array.isArray(fm.exercises) && fm.exercises.every((e) => typeof e === "string"), where, "exercises must be a string array");
+      check(!out.has(fm.slug as string), where, "duplicate chapter slug");
+      out.set(fm.slug as string, fm as never);
+    }
+  }
+  return out;
+}
+
+async function readExerciseDirs(chapterSlugs: Set<string>) {
+  const out: { slug: string; title: string; chapter: string; difficulty: string; xp: number }[] = [];
+  for (const slug of await readdir(join(CONTENT_DIR, "exercises")).catch(() => [])) {
+    const where = `content/exercises/${slug}`;
+    const problem = await readIfExists(join(exerciseDir(slug), "problem.md"));
+    if (problem === null) continue; // not finished yet
+    const fm = splitFrontmatter(problem).data;
+    check(fm.slug === slug && SLUG.test(slug), where, "problem.md slug must equal the directory name");
+    check(isStr(fm.title), where, "title is required");
+    check(chapterSlugs.has(fm.chapter as string), where, `chapter "${fm.chapter}" has no chapter file`);
+    check(["easy", "medium", "hard"].includes(fm.difficulty as string) && isInt(fm.xp), where, "difficulty must be easy|medium|hard and xp an integer");
+    check((await readIfExists(join(exerciseDir(slug), "starter.js"))) !== null, where, "starter.js is missing");
+    await loadExercise(exerciseDir(slug)); // the judge's own tests.json validation
+    out.push(fm as never);
+  }
+  return out;
+}
+
+async function main() {
+  const cats = await readCategories();
+  const catSlugs = new Set(cats.map((c) => c.slug));
+  const topics = await readCurriculum();
+  const files = await readChapterFiles(catSlugs);
+  const exs = await readExerciseDirs(new Set(files.keys()));
+
+  // Self-check: curriculum.md and categories.json must agree, so "% done" denominators match the listed topics.
+  for (const c of cats) {
+    const t = topics.filter((x) => x.category === c.slug);
+    check(t.length === c.topicCount && t.filter((x) => x.must).length === c.mustCount, "curriculum.md", `${c.slug}: ${t.length} topics/${t.filter((x) => x.must).length} MUST, categories.json says ${c.topicCount}/${c.mustCount}`);
+  }
+
+  const bySlug = new Map(topics.map((t) => [t.slug, { ...t, available: false, xp: t.must ? 20 : 10, summary: null as string | null, readingMinutes: null as number | null }]));
+  for (const f of files.values()) {
+    bySlug.set(f.slug, { slug: f.slug, title: f.title, category: f.category, order: f.order, must: f.must, available: true, xp: f.xp, summary: f.summary, readingMinutes: f.readingMinutes });
+  }
+  const chapterRows = [...bySlug.values()];
+
+  await db.transaction(async (tx) => {
+    await tx.insert(categories).values(cats.map((c) => ({ slug: c.slug, title: c.title, position: c.order, topicCount: c.topicCount, mustCount: c.mustCount })))
+      .onConflictDoUpdate({ target: categories.slug, set: { title: sql`excluded.title`, position: sql`excluded.position`, topicCount: sql`excluded.topic_count`, mustCount: sql`excluded.must_count` } });
+
+    const ids = new Map(
+      (await tx.insert(chapters)
+        .values(chapterRows.map((c) => ({ slug: c.slug, title: c.title, category: c.category, isMust: c.must, position: c.order, available: c.available, xp: c.xp, summary: c.summary, readingMinutes: c.readingMinutes })))
+        .onConflictDoUpdate({
+          target: chapters.slug,
+          set: { title: sql`excluded.title`, category: sql`excluded.category`, isMust: sql`excluded.is_must`, position: sql`excluded.position`, available: sql`excluded.available`, xp: sql`excluded.xp`, summary: sql`excluded.summary`, readingMinutes: sql`excluded.reading_minutes`, updatedAt: sql`now()` },
+        })
+        .returning({ id: chapters.id, slug: chapters.slug })).map((r) => [r.slug, r.id]),
+    );
+
+    if (exs.length) {
+      await tx.insert(exercises)
+        .values(exs.map((e) => {
+          const pos = files.get(e.chapter)!.exercises.indexOf(e.slug);
+          return { slug: e.slug, chapterId: ids.get(e.chapter)!, title: e.title, position: pos < 0 ? 1000 : pos, difficulty: e.difficulty, xp: e.xp };
+        }))
+        .onConflictDoUpdate({ target: exercises.slug, set: { chapterId: sql`excluded.chapter_id`, title: sql`excluded.title`, position: sql`excluded.position`, difficulty: sql`excluded.difficulty`, xp: sql`excluded.xp`, updatedAt: sql`now()` } });
+    }
+
+    // Stale rows: delete only those without learner state; the FKs (NO ACTION) back this up.
+    const exSlugs = exs.map((e) => e.slug);
+    const staleEx = exSlugs.length ? notInArray(exercises.slug, exSlugs) : sql`true`;
+    const deletedEx = await tx.delete(exercises).where(and(staleEx,
+      not(exists(tx.select().from(submissions).where(eq(submissions.exerciseId, exercises.id)))),
+      not(exists(tx.select().from(xpEvents).where(eq(xpEvents.exerciseId, exercises.id)))),
+    )).returning({ slug: exercises.slug });
+    const stale = notInArray(chapters.slug, chapterRows.map((c) => c.slug));
+    const deletedCh = await tx.delete(chapters).where(and(stale,
+      not(exists(tx.select().from(chapterProgress).where(eq(chapterProgress.chapterId, chapters.id)))),
+      not(exists(tx.select().from(xpEvents).where(eq(xpEvents.chapterId, chapters.id)))),
+      not(exists(tx.select().from(exercises).where(eq(exercises.chapterId, chapters.id)))),
+    )).returning({ slug: chapters.slug });
+    const kept = await tx.update(chapters).set({ available: false }).where(stale).returning({ slug: chapters.slug });
+    await tx.delete(categories).where(not(inArray(categories.slug, [...catSlugs]))); // nothing references categories
+
+    console.log(`db:seed: ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises`);
+    if (deletedEx.length || deletedCh.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedCh].map((r) => r.slug).join(", ")}`);
+    if (kept.length) console.warn(`db:seed: kept stale chapters with progress (now unavailable): ${kept.map((r) => r.slug).join(", ")}`);
+  });
+}
+
+main()
+  .catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 1;
+  })
+  .finally(() => db.$client.end());

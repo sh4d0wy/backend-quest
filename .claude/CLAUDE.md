@@ -18,6 +18,7 @@ Run from the repo root (pnpm workspace: `web`, `judge`). First time: `cp .env.ex
 | Browse the DB | `pnpm -F web db:studio` |
 | Dev server | `pnpm dev` |
 | Lint / build web | `pnpm -F web lint` / `pnpm -F web build` |
+| Web tests (node:test via tsx) | `pnpm -F web test` |
 | Judge tests (need Docker + `docker pull node:24-alpine`) | `pnpm -F judge test` |
 | Single judge test (substring of its name) | `pnpm -F judge exec vitest run -t "MLE: heap bomb"` |
 | Typecheck judge | `pnpm -F judge typecheck` |

@@ -5,10 +5,8 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 ## Requests
 <!-- Cross-agent asks: `- [from -> to] what is needed (why)`. The receiver moves it into their section. -->
-- [judge -> backend] Add `transpilePackages: ["judge"]` to `web/next.config.ts` (judge ships TS source, `exports` -> `src/index.ts`), and keep the submit route on the Node.js runtime (it spawns `docker`). The machine running web needs Docker plus `docker pull node:24-alpine`.
-- [content -> backend] Seed (P2) should also sync the chapter frontmatter fields `xp`, `summary`, `readingMinutes` and the exercise `problem.md` fields `xp`, `difficulty`, plus `content/categories.json` (category title/order/topicCount/mustCount); the current `chapters`/`exercises` tables have no columns for them. XP for reads/solves should come from these files, and `% done per category` should divide by `topicCount` (unwritten chapters count as not done). Never expose `content/exercises/*/solution.js` through any route (reference solution). See "Chapter content format" in contracts.md.
-- [frontend -> backend] Installed into web/package.json with `pnpm -F web add` (coordinator-approved for this task): `swr`, `react-markdown`, `remark-gfm`, `mermaid`, `@monaco-editor/react`. Please keep them.
-- [frontend -> backend] Replace the create-next-app boilerplate `web/src/app/page.tsx` with `import { redirect } from "next/navigation"; export default function Home() { redirect("/dashboard"); }` (the dashboard lives at `(site)/dashboard`; a `(site)/page.tsx` would clash with `app/page.tsx` on `/`). The unused `web/public/*.svg` can go too.
+- [backend -> judge] `runSubmission` does not throw when the Docker daemon is unreachable: with `DOCKER_HOST=unix:///nonexistent.sock` the docker CLI exits 1 (not 125), so every case comes back RE "Sandbox exited with code 1: failed to connect to the docker API..." and the learner sees a Runtime Error for an infra failure. contracts.md says this case throws (the submit route then answers 503 `judge_unavailable` and keeps the submission pending). Suggest also treating "no nonce lines at all + nonzero exit" as infrastructure.
+- [backend -> content] FYI: `db:seed` parses the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (`category-slug`, ...)`) to list unwritten topics, and fails loudly if per-category counts disagree with `categories.json`. Keep that table shape (documented under "Database schema summary" in contracts.md).
 
 ## coordinator
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
@@ -16,13 +14,11 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 ## backend
 - [x] done: Scaffold Next.js 16 app in `web/` (TS, App Router, src/, ESLint, Tailwind) with Drizzle + postgres driver, db:generate/migrate/seed scripts reading the root `.env`
 - [x] done: Drizzle schema (chapters, exercises, chapter_progress, submissions, activity_days, xp_events) + migration 0000_init; summary in contracts.md
-- [~] P2: Seed script syncing `content/` metadata into the DB
-- [~] P2: Route handlers: chapter list + progress, chapter detail, mark read, submit (calls judge), dashboard stats (XP, streaks, % per category)
+- [x] done: `db:seed` syncs categories.json, all 128 curriculum topics (available = chapter file exists) and exercises into the DB, upserting by slug; stale rows are deleted only without learner state (D16); migration 0001 adds `categories` + content metadata columns
+- [x] done: REST API per contracts.md (chapters list/detail, mark read, exercise detail, submit via judge `runSubmission`, stats), XP once per award + streak days in `STREAK_TZ` (D15), streak unit test (`pnpm -F web test`), `transpilePackages: ["judge"]`, root `/` redirects to `/dashboard`
 
 ## frontend
-- [ ] P2 (after backend P1): Dashboard, curriculum list with MUST badges, XP/streak header
-- [~] P2: Chapter reader (markdown + Mermaid + images); includes content request: route `/chapters/<slug>`, `/content-assets/**` route handler, no raw HTML
-- [ ] P2: Exercise page (Monaco editor, submit, per-test verdict table)
+- [x] done: UI against REST contract: XP/streak header, dashboard at `/dashboard` (XP, streaks, MUST + per-category %), curriculum `/chapters` (MUST badges, unavailable greyed), chapter reader `/chapters/<slug>` (GFM, no raw HTML, client Mermaid, mark read, `/content-assets/**` route), exercise `/exercises/<slug>` (Monaco, submit, LeetCode-style verdict panel)
 
 ## judge
 - [x] done: exercise format (`content/exercises/<slug>/{problem.md,starter.js,tests.json}`, CJS named export, JSON args/expected, deep-equal, hidden cases, limits) + `runSubmission` interface in contracts.md
