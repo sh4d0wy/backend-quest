@@ -4,9 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Bootstrapping: see `.claude/plans/0001-bootstrap-mvp.md` for the active plan. Once each package is scaffolded, add its real dev/build/lint/test commands (including how to run a single test) here.
+Bootstrapping: see `.claude/plans/0001-bootstrap-mvp.md` for the active plan.
 
-Known so far: pnpm workspace (`web`, `judge`); `pnpm db:up` starts dev Postgres (Docker, port 5434); copy `.env.example` to `.env`.
+## Commands
+
+Run from the repo root (pnpm workspace: `web`, `judge`). First time: `cp .env.example .env && pnpm install`.
+
+| Task | Command |
+|------|---------|
+| Start dev Postgres (Docker, host port 5434) | `pnpm db:up` |
+| Apply migrations / seed content metadata | `pnpm -F web db:migrate` / `pnpm -F web db:seed` |
+| New migration after editing `web/src/db/schema.ts` | `pnpm -F web db:generate` |
+| Browse the DB | `pnpm -F web db:studio` |
+| Dev server | `pnpm dev` |
+| Lint / build web | `pnpm -F web lint` / `pnpm -F web build` |
+| Judge tests (need Docker + `docker pull node:24-alpine`) | `pnpm -F judge test` |
+| Single judge test (substring of its name) | `pnpm -F judge exec vitest run -t "MLE: heap bomb"` |
+| Typecheck judge | `pnpm -F judge typecheck` |
 
 ## What is being built
 

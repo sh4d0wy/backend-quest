@@ -3,7 +3,73 @@
 The source of truth for every interface between agents. Whoever owns the interface keeps its section current in the same task that changes the code.
 
 ## REST API (owner: backend)
-_None yet._
+Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D13).
+
+**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `internal` (500).
+
+| Method | Path | Request body | 200 response |
+|--------|------|--------------|--------------|
+| GET | `/api/chapters` | none | `ChapterList` |
+| GET | `/api/chapters/<slug>` | none | `ChapterDetail` (404 if unknown or not available) |
+| POST | `/api/chapters/<slug>/read` | none | `{ "readAt": string, "xpAwarded": number }`; idempotent, `xpAwarded` is 0 after the first call |
+| GET | `/api/exercises/<slug>` | none | `ExerciseDetail` |
+| POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }` |
+| GET | `/api/stats` | none | `Stats` |
+
+```ts
+// GET /api/chapters: every curriculum topic (written or not), grouped by category, both in course order.
+interface ChapterList { categories: CategoryWithChapters[] }
+interface CategoryWithChapters {
+  slug: string; title: string; order: number;
+  topicCount: number; mustCount: number;      // curriculum totals, from categories.json
+  chapters: ChapterSummary[];                  // sorted by order
+}
+interface ChapterSummary {
+  slug: string; title: string; order: number; must: boolean;
+  available: boolean;                          // chapter file exists; false = "not yet available", the rest below is null/0
+  summary: string | null; readingMinutes: number | null;
+  xp: number;                                  // XP for marking it read
+  read: boolean;
+  exercises: { total: number; solved: number };
+}
+
+// GET /api/chapters/<slug>
+interface ChapterDetail {
+  slug: string; title: string; category: string; order: number; must: boolean;
+  xp: number; summary: string; readingMinutes: number;
+  markdown: string;                            // body after the frontmatter (starts at ## headings)
+  readAt: string | null;                       // null = not read yet
+  exercises: { slug: string; title: string; difficulty: "easy" | "medium" | "hard"; xp: number; solved: boolean }[];
+}
+
+// GET /api/exercises/<slug>. Hidden cases are never sent; solution.js is never sent (D12).
+interface ExerciseDetail {
+  slug: string; title: string; chapter: string;  // chapter slug
+  difficulty: "easy" | "medium" | "hard"; xp: number;
+  markdown: string;                            // problem.md body after the frontmatter
+  starterCode: string;                         // starter.js
+  entry: string; timeLimitMs: number; memoryLimitMb: number;
+  examples: { index: number; args: unknown[]; expected: unknown }[];  // visible cases only, index = position in tests.json
+  totalCases: number;
+  solved: boolean;
+  lastCode: string | null;                     // code of the latest submission, to restore the editor
+}
+
+// POST /api/exercises/<slug>/submissions: JudgeResult is the judge's type, unchanged (see "Judge interface").
+// A learner-caused failure (WA, CE, ...) is still 200. xpAwarded > 0 only on the first AC.
+
+// GET /api/stats
+interface Stats {
+  xp: number;                                  // total XP
+  streak: { current: number; longest: number; activeToday: boolean; today: string; timeZone: string };
+  categories: { slug: string; title: string; topicCount: number; read: number; percent: number }[];  // course order
+  must: { total: number; read: number; percent: number };  // all MUST topics in the curriculum
+  exercises: { solved: number; available: number };
+}
+```
+- **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount`.
+- **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`. Each awarded once (D9).
+- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise). `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D13.
 
 ## Database schema summary (owner: backend)
 Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Single learner, no users table. Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. User-state FKs are ON DELETE NO ACTION, so a re-seed can't silently delete progress.
@@ -63,6 +129,8 @@ const result = await runSubmission("/abs/path/content/exercises/<slug>", code);
 - `runSubmission(exercise: string | Exercise, code: string): Promise<JudgeResult>`. A string is the exercise directory; `tests.json` is read from it. `Exercise` is the parsed `tests.json` shape above.
 - Rejects (throws) only on infrastructure problems: invalid `tests.json`, code over 64 KB, Docker not reachable, image `node:24-alpine` missing (`docker pull node:24-alpine`). Every learner-caused failure is a verdict, never a throw.
 - Synchronous per request; one container per submission, ~1 s overhead plus case run time.
+- Also exported: `loadExercise(dir)`, `validateExercise(obj)` (same checks `runSubmission` does; throw `Invalid tests.json: ...`), handy for the seed script to reject bad exercises early.
+- Consuming from Next.js: `transpilePackages: ["judge"]`, Node.js runtime only.
 
 ```ts
 type Verdict = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE";
