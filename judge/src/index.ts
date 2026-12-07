@@ -71,6 +71,7 @@ export function validateExercise(ex: Exercise): Exercise {
 }
 
 type Line =
+  | { started: true }
   | { ce: string }
   | { maxRssKb: number }
   | { i: number; v: "OK" | "TLE" | "MLE" | "RE"; timeMs?: number; json?: string; error?: string; logs: string };
@@ -136,8 +137,11 @@ export async function runSubmission(exercise: string | Exercise, code: string): 
       }
     });
 
-  // 125 = docker itself failed (daemon down, image missing): infrastructure, not a verdict.
-  if (exitCode === 125 && lines.length === 0) throw new Error(`docker run failed: ${stderr.trim()}`);
+  // No "started" line means the harness never ran (daemon unreachable, image missing, docker too slow to start):
+  // infrastructure, not a verdict. Exit codes alone can't tell this apart (CLI exits 1 or 125; a learner OOM is 137).
+  if (!lines.some((l) => "started" in l)) {
+    throw new Error(`Judge sandbox did not start (docker exit ${exitCode}${killed ? `, killed: ${killed}` : ""}): ${stderr.trim().slice(0, 1000)}`);
+  }
 
   const ce = lines.find((l): l is { ce: string } => "ce" in l);
   if (ce) return { verdict: "CE", passed: 0, total: ex.cases.length, timeMs: 0, memoryKb: null, compileError: ce.ce, cases: [] };

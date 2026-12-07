@@ -130,7 +130,7 @@ const result = await runSubmission("/abs/path/content/exercises/<slug>", code);
 // or: runSubmission(parsedTestsJson, code)
 ```
 - `runSubmission(exercise: string | Exercise, code: string): Promise<JudgeResult>`. A string is the exercise directory; `tests.json` is read from it. `Exercise` is the parsed `tests.json` shape above.
-- Rejects (throws) only on infrastructure problems: invalid `tests.json`, code over 64 KB, Docker not reachable, image `node:24-alpine` missing (`docker pull node:24-alpine`). Every learner-caused failure is a verdict, never a throw.
+- Rejects (throws) only on infrastructure problems: invalid `tests.json`, code over 64 KB, Docker not reachable, image `node:24-alpine` missing (`docker pull node:24-alpine`), or any other failure before the sandbox harness started (message starts `Judge sandbox did not start`). Every learner-caused failure is a verdict, never a throw.
 - Synchronous per request; one container per submission, ~1 s overhead plus case run time.
 - Also exported: `loadExercise(dir)`, `validateExercise(obj)` (same checks `runSubmission` does; throw `Invalid tests.json: ...`), handy for the seed script to reject bad exercises early.
 - Consuming from Next.js: `transpilePackages: ["judge"]`, Node.js runtime only.

@@ -2,7 +2,7 @@
 // Next.js bundler never rewrites it. No backticks or "${" allowed inside.
 //
 // stdin: {"nonce", "code", "entry", "args": [[...], ...], "timeLimitMs", "memoryLimitMb"}
-// stdout: lines "<nonce>{json}": {"ce"} | {"i","v","timeMs","json","error","logs"} per case | {"maxRssKb"} at the end.
+// stdout: lines "<nonce>{json}": {"started"} first, then {"ce"} | {"i","v","timeMs","json","error","logs"} per case | {"maxRssKb"} at the end.
 // Only these nonce-prefixed lines are trusted; the solution cannot know the nonce.
 export const HARNESS = String.raw`
 const fs = require('node:fs');
@@ -76,6 +76,7 @@ function runCase(job, args) {
 async function main(input) {
   const job = JSON.parse(input);
   const out = (o) => fs.writeSync(1, job.nonce + JSON.stringify(o) + '\n');
+  out({ started: true }); // before any solution code runs: tells the host the sandbox itself is up
   try {
     vm.compileFunction(job.code, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: 'solution.js' });
   } catch (e) {

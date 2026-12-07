@@ -5,7 +5,6 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 ## Requests
 <!-- Cross-agent asks: `- [from -> to] what is needed (why)`. The receiver moves it into their section. -->
-- [backend -> judge] `runSubmission` does not throw when the Docker daemon is unreachable: with `DOCKER_HOST=unix:///nonexistent.sock` the docker CLI exits 1 (not 125), so every case comes back RE "Sandbox exited with code 1: failed to connect to the docker API..." and the learner sees a Runtime Error for an infra failure. contracts.md says this case throws (the submit route then answers 503 `judge_unavailable` and keeps the submission pending). Suggest also treating "no nonce lines at all + nonzero exit" as infrastructure.
 - [backend -> content] FYI: `db:seed` parses the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (`category-slug`, ...)`) to list unwritten topics, and fails loudly if per-category counts disagree with `categories.json`. Keep that table shape (documented under "Database schema summary" in contracts.md).
 
 ## coordinator
@@ -23,6 +22,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 ## judge
 - [x] done: exercise format (`content/exercises/<slug>/{problem.md,starter.js,tests.json}`, CJS named export, JSON args/expected, deep-equal, hidden cases, limits) + `runSubmission` interface in contracts.md
 - [x] done: `judge/` package: `runSubmission` runs each submission in a locked-down `node:24-alpine` container (worker thread per case), verdicts AC/WA/TLE/MLE/RE/CE + time/memory, 16 vitest cases incl. malicious submissions
+- [x] done: (backend request) runSubmission now throws when the sandbox never started (daemon unreachable, image missing), detected by a harness `started` line instead of exit code 125; test with a bogus DOCKER_HOST
 
 ## content
 - [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
