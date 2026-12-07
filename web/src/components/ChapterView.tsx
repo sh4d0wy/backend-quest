@@ -5,7 +5,7 @@ import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { type ChapterDetail, fetcher, postJson, type Stats } from "./api";
 import { Markdown } from "./Markdown";
-import { Bolt, DifficultyBadge, LoadError, Loading, MustBadge } from "./ui";
+import { Bolt, Check, DifficultyBadge, LoadError, Loading, MustBadge, XpChip } from "./ui";
 
 export function ChapterView({ slug }: { slug: string }) {
   const key = `/api/chapters/${encodeURIComponent(slug)}`;
@@ -34,81 +34,112 @@ export function ChapterView({ slug }: { slug: string }) {
     }
   }
 
-  const readButton =
-    data.readAt ? (
-      <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-emerald-300">
-        <span className="font-semibold">✓ Completed</span>
-        {gained ? (
-          <span className="flex items-center gap-1 font-bold text-amber-300">
-            <Bolt /> +{gained} XP
-          </span>
-        ) : (
-          <span className="text-sm text-emerald-400/70">on {new Date(data.readAt).toLocaleDateString()}</span>
-        )}
+  const readButton = data.readAt ? (
+    <div
+      className={`panel relative flex w-full items-center gap-4 overflow-hidden rounded-xl border-signal/40 p-5 ${gained ? "stamp" : ""}`}
+      role="status"
+    >
+      {gained ? <span className="ac-rays" aria-hidden /> : null}
+      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-signal text-void">
+        <Check className="h-6 w-6" />
+      </span>
+      <div className="relative flex-1">
+        <p className="font-display text-xl font-bold text-signal">{gained ? "Chapter cleared" : "Completed"}</p>
+        <p className="text-sm text-ink-400">
+          {gained ? "Progress saved. The next node on the map is open." : `on ${new Date(data.readAt).toLocaleDateString()}`}
+        </p>
       </div>
-    ) : (
-      <button
-        onClick={markRead}
-        disabled={busy}
-        className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white hover:bg-violet-500 disabled:opacity-60"
-      >
-        {busy ? "Saving..." : "Mark as read"}
-        <span className="flex items-center gap-0.5 text-amber-300">
-          <Bolt /> +{data.xp} XP
+      {gained ? (
+        <span className="stamp relative flex items-center gap-1 rounded-md bg-gold px-3 py-1.5 font-display text-lg font-bold text-void [animation-delay:200ms]">
+          <Bolt /> +{gained} XP
         </span>
-      </button>
-    );
+      ) : null}
+    </div>
+  ) : (
+    <button
+      onClick={markRead}
+      disabled={busy}
+      className="group flex w-full items-center justify-between gap-4 rounded-xl bg-signal px-6 py-4 font-display text-lg font-bold text-void shadow-[0_0_24px_color-mix(in_srgb,var(--signal)_30%,transparent)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60 sm:w-auto"
+    >
+      {busy ? "Saving..." : "Mark as read"}
+      <span className="flex items-center gap-1 rounded-md bg-void/90 px-2 py-0.5 text-base text-gold">
+        <Bolt /> +{data.xp} XP
+      </span>
+    </button>
+  );
 
   return (
-    <article className="mx-auto max-w-3xl">
-      <Link href={`/chapters#${data.category}`} className="text-sm text-zinc-500 hover:text-zinc-300">
-        ← Curriculum
+    <article className="mx-auto max-w-[46rem]">
+      <div aria-hidden className="reading-progress fixed inset-x-0 top-0 z-30 h-0.5 bg-signal shadow-[0_0_8px_var(--signal)]" />
+      <Link href={`/chapters#${data.category}`} className="text-sm text-ink-400 transition-colors hover:text-signal">
+        ← Skill map
       </Link>
-      <header className="mt-3 mb-8">
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+      <header className="rise mt-4 mb-10 border-b border-ink-800 pb-8">
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-400">
+          <span className="font-display font-bold tracking-[0.2em] text-signal uppercase">Chapter {data.order}</span>
           {data.must && <MustBadge />}
           <span>{data.readingMinutes} min read</span>
-          <span>·</span>
-          <span className="text-amber-300">+{data.xp} XP</span>
+          <XpChip xp={data.xp} className="text-sm" />
+          {data.readAt && (
+            <span className="flex items-center gap-1 text-signal">
+              <Check className="h-3.5 w-3.5" /> Cleared
+            </span>
+          )}
         </div>
-        <h1 className="text-4xl font-bold tracking-tight">{data.title}</h1>
-        <p className="mt-3 text-lg text-zinc-400">{data.summary}</p>
+        <h1 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">{data.title}</h1>
+        <p className="mt-4 text-xl leading-relaxed text-ink-300">{data.summary}</p>
       </header>
 
       <Markdown>{data.markdown}</Markdown>
 
       {data.exercises.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-3 text-xl font-bold">Practice</h2>
+        <section className="mt-14">
+          <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Side quests</p>
+          <h2 className="mb-4 font-display text-2xl font-bold">Practice</h2>
           <div className="space-y-2">
             {data.exercises.map((ex) => (
               <Link
                 key={ex.slug}
                 href={`/exercises/${ex.slug}`}
-                className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 hover:border-violet-500/50"
+                className="panel group flex items-center gap-4 rounded-xl px-4 py-3.5 transition-colors hover:border-signal/50"
               >
-                <span className={ex.solved ? "text-emerald-400" : "text-zinc-600"}>{ex.solved ? "✓" : "○"}</span>
-                <span className="flex-1 font-medium">{ex.title}</span>
+                <span
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-md border-2 ${ex.solved ? "border-signal bg-signal text-void" : "border-ink-700 text-ink-500"}`}
+                >
+                  {ex.solved ? <Check /> : "{}"}
+                  <span className="sr-only">{ex.solved ? "Solved" : "Not solved"}</span>
+                </span>
+                <span className="flex-1 font-medium group-hover:text-signal">{ex.title}</span>
                 <DifficultyBadge difficulty={ex.difficulty} />
-                <span className="text-sm font-semibold text-amber-300">+{ex.xp} XP</span>
+                <XpChip xp={ex.xp} className="text-sm" />
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      <footer className="mt-12 flex flex-col items-start gap-2 border-t border-zinc-800 pt-6">
+      <footer className="mt-14 flex flex-col items-start gap-3 border-t border-ink-800 pt-8">
         {readButton}
         {next?.available && (
           <Link
             href={`/chapters/${next.slug}`}
-            className="mt-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white hover:bg-violet-500"
+            className="stamp group flex w-full items-center justify-between gap-4 rounded-xl border border-signal/50 bg-signal/10 p-4 transition-colors [animation-delay:450ms] hover:bg-signal/15"
           >
-            Next chapter: {next.title} →
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold tracking-wide text-signal uppercase">Unlocked · next chapter</span>
+              <span className="block truncate font-display text-lg font-bold">{next.title}</span>
+            </span>
+            <span aria-hidden className="text-2xl text-signal transition-transform group-hover:translate-x-1">
+              →
+            </span>
           </Link>
         )}
-        {next && !next.available && <p className="mt-2 text-sm text-zinc-400">Next chapter coming soon: {next.title}</p>}
-        {markError && <p role="alert" className="text-sm text-rose-300">{markError}</p>}
+        {next && !next.available && <p className="text-sm text-ink-400">Next chapter coming soon: {next.title}</p>}
+        {markError && (
+          <p role="alert" className="text-sm text-danger">
+            {markError}
+          </p>
+        )}
       </footer>
     </article>
   );

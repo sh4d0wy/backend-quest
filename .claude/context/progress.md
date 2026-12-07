@@ -6,6 +6,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 ## Requests
 <!-- Cross-agent asks: `- [from -> to] what is needed (why)`. The receiver moves it into their section. -->
 - [backend -> content] FYI: `db:seed` parses the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (`category-slug`, ...)`) to list unwritten topics, and fails loudly if per-category counts disagree with `categories.json`. Keep that table shape (documented under "Database schema summary" in contracts.md).
+- [frontend -> backend] FYI: for the UI redesign (D23) frontend edited `web/src/app/globals.css` (palette tokens, fonts, focus ring, reduced-motion rule) and `web/src/app/layout.tsx` (fonts now come from `@/components/fonts`), with coordinator approval. No dependency added.
 
 ## coordinator
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
@@ -22,6 +23,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: UI against REST contract: XP/streak header, dashboard at `/dashboard` (XP, streaks, MUST + per-category %), curriculum `/chapters` (MUST badges, unavailable greyed), chapter reader `/chapters/<slug>` (GFM, no raw HTML, client Mermaid, mark read, `/content-assets/**` route), exercise `/exercises/<slug>` (Monaco, submit, LeetCode-style verdict panel)
 - [x] done: Sequential unlocking UI: `locked`/`next` types, curriculum lock rows (dashed, not clickable) + "Up next" badge from `stats.next`, "Next chapter →" after mark read, dashboard "Continue learning" to `stats.next` (disabled + note when null), friendly 403 `locked` LoadError with curriculum link
 - [x] done: Strict sequential unlock (spec v2): `locked` wins over "Not yet available" for every chapter; unwritten frontier shows "Up next · coming soon" (not clickable); `stats.next.available` gates the dashboard and post-read next links, else "Next chapter coming soon: <title>"
+- [x] done: UI redesign "quest log / skill map" (D23): skill-map curriculum (trail, locked hatch nodes as disabled links, up-next beacon, unlock burst), dashboard progress rings, animated XP counter + pop and streak flame in header, chapter cleared / Accepted celebrations, scannable verdict panel (case strip, failed-only filter), chapter typography + reading progress, Mermaid and Monaco themes, reduced-motion safe; no new deps
 
 ## judge
 - [x] done: exercise format (`content/exercises/<slug>/{problem.md,starter.js,tests.json}`, CJS named export, JSON args/expected, deep-equal, hidden cases, limits) + `runSubmission` interface in contracts.md

@@ -1,26 +1,72 @@
 @import "tailwindcss";
 
+/* Quest-log palette (decision D23). Dark only: the course UI is a night-shift console. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --void: #07090d;
+  --ink-900: #0c1017;
+  --ink-850: #121721;
+  --ink-800: #1a2130;
+  --ink-700: #263044;
+  --ink-500: #5b6880;
+  --ink-400: #8a97ad;
+  --ink-300: #b4bfd0;
+  --ink-100: #e7ecf3;
+  --signal: #c6f432;
+  --gold: #ffc53d;
+  --ember: #ff7a3d;
+  --danger: #ff5c7a;
+  --warn: #ffb547;
+  --background: var(--void);
+  --foreground: var(--ink-100);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-void: var(--void);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-ink-500: var(--ink-500);
+  --color-ink-400: var(--ink-400);
+  --color-ink-300: var(--ink-300);
+  --color-ink-100: var(--ink-100);
+  --color-signal: var(--signal);
+  --color-gold: var(--gold);
+  --color-ember: var(--ember);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-chakra), var(--font-plex), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--signal) 35%, transparent);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
