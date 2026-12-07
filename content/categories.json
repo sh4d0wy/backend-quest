@@ -1,0 +1,12 @@
+[
+  { "slug": "backend-architecture", "title": "Backend Architecture", "order": 1, "topicCount": 12, "mustCount": 4 },
+  { "slug": "database-design", "title": "Database Design & Management", "order": 2, "topicCount": 14, "mustCount": 10 },
+  { "slug": "api-design", "title": "API Design & Communication", "order": 3, "topicCount": 14, "mustCount": 11 },
+  { "slug": "caching", "title": "Caching Architecture", "order": 4, "topicCount": 11, "mustCount": 5 },
+  { "slug": "distributed-systems", "title": "Distributed Systems & Scalability", "order": 5, "topicCount": 12, "mustCount": 9 },
+  { "slug": "messaging", "title": "Message Queues & Event-Driven Systems", "order": 6, "topicCount": 13, "mustCount": 8 },
+  { "slug": "auth-security", "title": "Authentication & Security", "order": 7, "topicCount": 12, "mustCount": 8 },
+  { "slug": "performance-reliability", "title": "Performance & Reliability", "order": 8, "topicCount": 12, "mustCount": 4 },
+  { "slug": "devops-observability", "title": "DevOps, Deployment & Observability", "order": 9, "topicCount": 11, "mustCount": 5 },
+  { "slug": "system-design", "title": "Real-World System Design", "order": 10, "topicCount": 17, "mustCount": 2 }
+]

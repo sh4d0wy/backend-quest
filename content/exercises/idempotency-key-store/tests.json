@@ -1,0 +1,1452 @@
+{
+  "entry": "run",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "cases": [
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "acct_1",
+            "key-1",
+            201,
+            {
+              "id": "pay_1"
+            },
+            10
+          ],
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            20
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "pay_1"
+          }
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            5
+          ],
+          [
+            "complete",
+            "acct_1",
+            "key-1",
+            201,
+            {
+              "id": "pay_1"
+            },
+            10
+          ],
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            20
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "pay_1"
+          }
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "acct_1",
+            "key-1",
+            201,
+            {
+              "id": "pay_1"
+            },
+            10
+          ],
+          [
+            "begin",
+            "acct_1",
+            "key-1",
+            {
+              "amount": 900,
+              "currency": "INR"
+            },
+            20
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "mismatch"
+        }
+      ],
+      "hidden": false
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "a": 1,
+              "b": {
+                "c": 2,
+                "d": 3
+              }
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "b": {
+                "d": 3,
+                "c": 2
+              },
+              "a": 1
+            },
+            1
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            200,
+            {
+              "ok": true
+            },
+            2
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "b": {
+                "d": 3,
+                "c": 2
+              },
+              "a": 1
+            },
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "items": [
+                1,
+                2
+              ]
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "items": [
+                2,
+                1
+              ]
+            },
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "items": [
+                "1",
+                2
+              ]
+            },
+            2
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "items": [
+                1,
+                2
+              ]
+            },
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "in_progress"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "a": 1,
+              "b": 2
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "a": "1,b:2"
+            },
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "a": 1,
+              "b": 2,
+              "c": null
+            },
+            2
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "mismatch"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k1",
+            null,
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k1",
+            {},
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k1",
+            null,
+            2
+          ],
+          [
+            "begin",
+            "s",
+            "k2",
+            1,
+            3
+          ],
+          [
+            "begin",
+            "s",
+            "k2",
+            "1",
+            4
+          ],
+          [
+            "begin",
+            "s",
+            "k3",
+            [
+              []
+            ],
+            5
+          ],
+          [
+            "begin",
+            "s",
+            "k3",
+            [
+              []
+            ],
+            6
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "in_progress"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "acct_1",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "begin",
+            "acct_2",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1
+          ],
+          [
+            "complete",
+            "acct_1",
+            "k",
+            201,
+            {
+              "id": "a1"
+            },
+            2
+          ],
+          [
+            "begin",
+            "acct_2",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            3
+          ],
+          [
+            "begin",
+            "acct_1",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            4
+          ],
+          [
+            "begin",
+            "acct_2",
+            "k",
+            {
+              "other": true
+            },
+            5
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "in_progress"
+        },
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "a1"
+          }
+        },
+        {
+          "type": "mismatch"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "ab",
+            "c",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "begin",
+            "a",
+            "bc",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "execute"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            null,
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            2
+          ],
+          [
+            "begin",
+            "s",
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            3
+          ],
+          [
+            "begin",
+            "s",
+            42,
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            4
+          ],
+          [
+            "complete",
+            "s",
+            "",
+            200,
+            {},
+            5
+          ],
+          [
+            "fail",
+            "s",
+            null,
+            6
+          ],
+          [
+            "complete",
+            "s",
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+            200,
+            {
+              "ok": 1
+            },
+            7
+          ],
+          [
+            "begin",
+            "s",
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            8
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "invalid"
+        },
+        {
+          "type": "invalid"
+        },
+        {
+          "type": "invalid"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "invalid"
+        },
+        false,
+        false,
+        true,
+        {
+          "type": "replay",
+          "status": 200,
+          "body": {
+            "ok": 1
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            2
+          ],
+          [
+            "fail",
+            "s",
+            "unknown",
+            3
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "id": "x"
+            },
+            4
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            5
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            6
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "execute"
+        },
+        false,
+        true,
+        false,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "x"
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            0
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 2
+            },
+            2
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            3
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "execute"
+        },
+        true,
+        false
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "id": "first"
+            },
+            1
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "id": "second"
+            },
+            2
+          ],
+          [
+            "complete",
+            "s",
+            "nope",
+            200,
+            {},
+            3
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        false,
+        false,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "first"
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            500,
+            {
+              "error": "internal"
+            },
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            2
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 500,
+          "body": {
+            "error": "internal"
+          }
+        },
+        {
+          "type": "replay",
+          "status": 500,
+          "body": {
+            "error": "internal"
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 1000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "v": 1
+            },
+            100
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            999
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1000
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "v": 2
+            },
+            1001
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1500
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1999
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            2000
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "v": 1
+          }
+        },
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "v": 2
+          }
+        },
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "v": 2
+          }
+        },
+        {
+          "type": "execute"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 1000,
+          "lockTimeoutMs": 30000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            0
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {},
+            1
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 2
+            },
+            2000
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            2001
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 1000,
+          "lockTimeoutMs": 5000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {},
+            1000
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            1000
+          ],
+          [
+            "fail",
+            "s",
+            "k",
+            2000
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            2000
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        false,
+        {
+          "type": "execute"
+        },
+        false,
+        {
+          "type": "execute"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 5000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            4999
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            5000
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            5001
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            9999
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            10000
+          ],
+          [
+            "complete",
+            "s",
+            "k",
+            201,
+            {
+              "id": "p"
+            },
+            10001
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 500,
+              "currency": "INR"
+            },
+            99999
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        },
+        {
+          "type": "in_progress"
+        },
+        {
+          "type": "execute"
+        },
+        true,
+        {
+          "type": "replay",
+          "status": 201,
+          "body": {
+            "id": "p"
+          }
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 5000
+        },
+        [
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            0
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 2
+            },
+            10000
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            10001
+          ],
+          [
+            "begin",
+            "s",
+            "k",
+            {
+              "amount": 1
+            },
+            10002
+          ]
+        ]
+      ],
+      "expected": [
+        {
+          "type": "execute"
+        },
+        {
+          "type": "mismatch"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "in_progress"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "args": [
+        {
+          "ttlMs": 86400000,
+          "lockTimeoutMs": 30000
+        },
+        []
+      ],
+      "expected": [],
+      "hidden": true
+    }
+  ]
+}

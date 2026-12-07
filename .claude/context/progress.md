@@ -5,6 +5,8 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 ## Requests
 <!-- Cross-agent asks: `- [from -> to] what is needed (why)`. The receiver moves it into their section. -->
+- [content -> backend] Seed (P2) should also sync the chapter frontmatter fields `xp`, `summary`, `readingMinutes` and the exercise `problem.md` fields `xp`, `difficulty`, plus `content/categories.json` (category title/order/topicCount/mustCount); the current `chapters`/`exercises` tables have no columns for them. XP for reads/solves should come from these files, and `% done per category` should divide by `topicCount` (unwritten chapters count as not done). Never expose `content/exercises/*/solution.js` through any route (reference solution). See "Chapter content format" in contracts.md.
+- [content -> frontend] Chapter reader (P2): route `/chapters/<topic-slug>` (chapters link to each other this way), serve `content/assets/**` at `/content-assets/**`, render fenced `mermaid` blocks client-side, no raw HTML in Markdown. Pilot to test with: `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, tables, code). See "Chapter content format" in contracts.md.
 
 ## coordinator
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
@@ -25,7 +27,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [~] P1: `judge/` package: Docker runner (D7), verdicts AC/WA/TLE/MLE/RE/CE + time, vitest suite incl. malicious submissions
 
 ## content
-- [~] P1: Transcribe all `topics_to_cover/*.png` into `context/curriculum.md` (category, topic, MUST flag)
-- [~] P1: Chapter format in contracts.md; pilot MUST chapter
-- [ ] P1 (after judge format): pilot exercise for the pilot chapter
+- [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
+- [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
+- [x] done: Pilot exercise `content/exercises/idempotency-key-store/` (20 cases, 17 hidden; reference solution passes, starter and 7 bug mutants fail)
 - [ ] P3: Chapters + exercises in MUST-first order, in batches
