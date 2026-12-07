@@ -7,7 +7,7 @@ Conventions:
 - `#` is the topic number as printed on the screenshot; it is the chapter's `order` within its category.
 - Slugs are stable kebab-case IDs, unique across the whole course. Chapter file: `content/chapters/<category-slug>/<topic-slug>.md`. Don't rename a slug once a chapter exists (progress is keyed on it).
 - `(?)` marks text completed by guess because the screenshot cut it off at the right edge.
-- Writing order: all ★ MUST chapters first (category order, then topic number), then the rest.
+- Writing order: course order (category 01 topic 01, 02, ..., then category 02, ...), because chapters unlock strictly sequentially (contracts.md, "Unlocking"). ★ MUST only affects depth and XP, not order.
 
 | # | Category | Category slug | Topics | ★ MUST |
 |---|----------|---------------|--------|--------|

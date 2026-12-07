@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { exercises, submissions } from "@/db/schema";
 import { exerciseDir } from "@/server/content";
 import { ApiError, notFound, route, slugParam, type SlugCtx } from "@/server/http";
+import { assertUnlocked } from "@/server/queries";
 import { awardXp } from "@/server/xp";
 
 // No `runtime = "nodejs"` export: with cacheComponents, Next 16 rejects it and Node.js is the only runtime anyway.
@@ -18,6 +19,7 @@ export const POST = route(async (req, ctx: SlugCtx) => {
 
   const [ex] = await db.select().from(exercises).where(eq(exercises.slug, slug));
   if (!ex) throw notFound("Exercise");
+  await assertUnlocked(ex.chapterId); // before the insert: a locked submission is neither stored nor judged
 
   // Saved before judging so the code survives a judge crash (D9).
   const [{ id }] = await db.insert(submissions).values({ exerciseId: ex.id, code }).returning({ id: submissions.id });

@@ -16,9 +16,12 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Drizzle schema (chapters, exercises, chapter_progress, submissions, activity_days, xp_events) + migration 0000_init; summary in contracts.md
 - [x] done: `db:seed` syncs categories.json, all 128 curriculum topics (available = chapter file exists) and exercises into the DB, upserting by slug; stale rows are deleted only without learner state (D16); migration 0001 adds `categories` + content metadata columns
 - [x] done: REST API per contracts.md (chapters list/detail, mark read, exercise detail, submit via judge `runSubmission`, stats), XP once per award + streak days in `STREAK_TZ` (D15), streak unit test (`pnpm -F web test`), `transpilePackages: ["judge"]`, root `/` redirects to `/dashboard`
+- [x] done: Sequential chapter unlocking (D20): whole-course frontier (unwritten topics block), computed `locked` on GET /api/chapters, 403 `locked` on chapter detail/read and exercise detail/submit (checked before the submission is stored or judged), `next` (frontier, with `available`) on GET /api/stats; pure `unlockedChapterIds` + node:test
 
 ## frontend
 - [x] done: UI against REST contract: XP/streak header, dashboard at `/dashboard` (XP, streaks, MUST + per-category %), curriculum `/chapters` (MUST badges, unavailable greyed), chapter reader `/chapters/<slug>` (GFM, no raw HTML, client Mermaid, mark read, `/content-assets/**` route), exercise `/exercises/<slug>` (Monaco, submit, LeetCode-style verdict panel)
+- [x] done: Sequential unlocking UI: `locked`/`next` types, curriculum lock rows (dashed, not clickable) + "Up next" badge from `stats.next`, "Next chapter →" after mark read, dashboard "Continue learning" to `stats.next` (disabled + note when null), friendly 403 `locked` LoadError with curriculum link
+- [x] done: Strict sequential unlock (spec v2): `locked` wins over "Not yet available" for every chapter; unwritten frontier shows "Up next · coming soon" (not clickable); `stats.next.available` gates the dashboard and post-read next links, else "Next chapter coming soon: <title>"
 
 ## judge
 - [x] done: exercise format (`content/exercises/<slug>/{problem.md,starter.js,tests.json}`, CJS named export, JSON args/expected, deep-equal, hidden cases, limits) + `runSubmission` interface in contracts.md
@@ -29,4 +32,5 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
 - [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
 - [x] done: Pilot exercise `content/exercises/idempotency-key-store/` (20 cases, 17 hidden; reference solution passes, starter and 7 bug mutants fail)
-- [ ] P3: Chapters + exercises in MUST-first order, in batches
+- [ ] P3: Chapters + exercises in course order (category 01 topic 01, 02, ...), in batches
+- [~] P3 batch 1: backend-architecture 01-03 (monolith-vs-microservices, modular-monolith, api-gateway)

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { chapterProgress, chapters, exercises } from "@/db/schema";
 import { chapterFile, readIfExists, splitFrontmatter } from "@/server/content";
 import { notFound, route, slugParam, type SlugCtx } from "@/server/http";
-import { solvedExerciseIds } from "@/server/queries";
+import { assertUnlocked, solvedExerciseIds } from "@/server/queries";
 
 export const GET = route(async (_req, ctx: SlugCtx) => {
   const slug = await slugParam(ctx, "Chapter");
@@ -12,6 +12,7 @@ export const GET = route(async (_req, ctx: SlugCtx) => {
     .where(and(eq(chapters.slug, slug), eq(chapters.available, true)));
   if (!row) throw notFound("Chapter");
   const { ch, readAt } = row;
+  await assertUnlocked(ch.id);
   const file = await readIfExists(chapterFile(ch.category, ch.slug));
   if (file === null) throw notFound("Chapter");
   const [exs, solved] = await Promise.all([

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { chapters, exercises, submissions } from "@/db/schema";
 import { exerciseDir, splitFrontmatter } from "@/server/content";
 import { notFound, route, slugParam, type SlugCtx } from "@/server/http";
+import { assertUnlocked } from "@/server/queries";
 
 export const GET = route(async (_req, ctx: SlugCtx) => {
   const slug = await slugParam(ctx, "Exercise");
@@ -13,6 +14,7 @@ export const GET = route(async (_req, ctx: SlugCtx) => {
     .innerJoin(chapters, eq(chapters.id, exercises.chapterId)).where(eq(exercises.slug, slug));
   if (!row) throw notFound("Exercise");
   const { ex, chapter } = row;
+  await assertUnlocked(ex.chapterId);
   const dir = exerciseDir(ex.slug);
   // Never read solution.js here (D12); hidden cases are filtered out below.
   const [problem, starterCode, tests, [solved], [last]] = await Promise.all([

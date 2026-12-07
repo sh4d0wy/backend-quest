@@ -9,6 +9,7 @@ export interface ChapterSummary {
   order: number;
   must: boolean;
   available: boolean;
+  locked: boolean; // after the frontier (first unread chapter in course order), written or not
   summary: string | null;
   readingMinutes: number | null;
   xp: number;
@@ -53,6 +54,7 @@ export interface Stats {
   categories: { slug: string; title: string; topicCount: number; read: number; percent: number }[];
   must: { total: number; read: number; percent: number };
   exercises: { solved: number; available: number };
+  next: { slug: string; title: string; available: boolean } | null; // the frontier; may be unwritten; null = course done
 }
 export interface SubmitResponse {
   submissionId: number;

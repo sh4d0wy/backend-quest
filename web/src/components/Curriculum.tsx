@@ -2,25 +2,32 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { type ChapterList, type ChapterSummary, fetcher } from "./api";
-import { LoadError, Loading, MustBadge, ProgressBar } from "./ui";
+import { type ChapterList, type ChapterSummary, fetcher, type Stats } from "./api";
+import { LoadError, Loading, Lock, MustBadge, ProgressBar } from "./ui";
 
-function Row({ ch }: { ch: ChapterSummary }) {
+function Row({ ch, upNext }: { ch: ChapterSummary; upNext: boolean }) {
+  const locked = ch.locked; // wins over every other state, written or not
   const body = (
     <>
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-          ch.read ? "bg-emerald-500 text-zinc-950" : "bg-zinc-800 text-zinc-400"
+          ch.read ? "bg-emerald-500 text-zinc-950" : upNext ? "bg-violet-600 text-white" : "bg-zinc-800 text-zinc-400"
         }`}
-        aria-label={ch.read ? "Read" : undefined}
+        aria-label={ch.read ? "Read" : locked ? "Locked" : undefined}
       >
-        {ch.read ? "✓" : ch.order}
+        {ch.read ? "✓" : locked ? <Lock className="h-3.5 w-3.5" /> : ch.order}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{ch.title}</span>
           {ch.must && <MustBadge />}
-          {!ch.available && <span className="text-xs text-zinc-500">Not yet available</span>}
+          {upNext && (
+            <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-xs font-bold text-violet-200">
+              {ch.available ? "Up next" : "Up next · coming soon"}
+            </span>
+          )}
+          {!ch.available && !upNext && <span className="text-xs text-zinc-500">Not yet available</span>}
+          {locked && <span className="text-xs text-zinc-500">Complete the previous chapter to unlock</span>}
         </div>
         {ch.summary && <p className="mt-0.5 truncate text-sm text-zinc-400">{ch.summary}</p>}
       </div>
@@ -36,12 +43,22 @@ function Row({ ch }: { ch: ChapterSummary }) {
     </>
   );
   const cls = "flex items-center gap-3 rounded-lg px-3 py-2.5";
+  const upNextCls = "bg-violet-500/10 ring-1 ring-violet-500/50";
+  if (locked)
+    return (
+      <div className={`${cls} cursor-not-allowed border border-dashed border-zinc-700/70 text-zinc-400`} aria-disabled>
+        {body}
+      </div>
+    );
   return ch.available ? (
-    <Link href={`/chapters/${ch.slug}`} className={`${cls} hover:bg-zinc-800/60`}>
+    <Link
+      href={`/chapters/${ch.slug}`}
+      className={`${cls} ${upNext ? `${upNextCls} hover:bg-violet-500/20` : "hover:bg-zinc-800/60"}`}
+    >
       {body}
     </Link>
   ) : (
-    <div className={`${cls} cursor-not-allowed opacity-40`} aria-disabled>
+    <div className={`${cls} cursor-not-allowed ${upNext ? upNextCls : "opacity-40"}`} aria-disabled>
       {body}
     </div>
   );
@@ -49,6 +66,7 @@ function Row({ ch }: { ch: ChapterSummary }) {
 
 export function Curriculum() {
   const { data, error } = useSWR<ChapterList>("/api/chapters", fetcher);
+  const { data: stats } = useSWR<Stats>("/api/stats", fetcher); // shared with the header; `next` marks "Up next"
   if (error) return <LoadError error={error} />;
   if (!data) return <Loading />;
 
@@ -76,7 +94,7 @@ export function Curriculum() {
             </div>
             <div className="space-y-0.5">
               {cat.chapters.map((ch) => (
-                <Row key={ch.slug} ch={ch} />
+                <Row key={ch.slug} ch={ch} upNext={ch.slug === stats?.next?.slug} />
               ))}
             </div>
           </section>

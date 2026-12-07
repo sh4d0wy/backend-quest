@@ -34,9 +34,24 @@ export function Dashboard() {
                 : "Read a chapter or solve an exercise to start a streak."}
           </p>
         </div>
-        <Link href="/chapters" className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-500">
-          Continue learning
-        </Link>
+        {data.next?.available ? (
+          <Link
+            href={`/chapters/${data.next.slug}`}
+            className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-500"
+            title={data.next.title}
+          >
+            Continue learning: {data.next.title} →
+          </Link>
+        ) : (
+          <div className="text-right">
+            <span className="inline-block cursor-not-allowed rounded-lg bg-zinc-800 px-4 py-2 font-semibold text-zinc-500" aria-disabled>
+              Continue learning
+            </span>
+            <p className="mt-1 text-sm text-zinc-500">
+              {data.next ? `Next chapter coming soon: ${data.next.title}` : "All chapters done. Nice work."}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

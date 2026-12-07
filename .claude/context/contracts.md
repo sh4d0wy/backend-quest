@@ -5,15 +5,15 @@ The source of truth for every interface between agents. Whoever owns the interfa
 ## REST API (owner: backend)
 Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
 
-**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `internal` (500).
+**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `internal` (500).
 
 | Method | Path | Request body | 200 response |
 |--------|------|--------------|--------------|
 | GET | `/api/chapters` | none | `ChapterList` |
-| GET | `/api/chapters/<slug>` | none | `ChapterDetail` (404 if unknown or not available) |
-| POST | `/api/chapters/<slug>/read` | none | `{ "readAt": string, "xpAwarded": number }`; idempotent, `xpAwarded` is 0 after the first call |
-| GET | `/api/exercises/<slug>` | none | `ExerciseDetail` |
-| POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }` |
+| GET | `/api/chapters/<slug>` | none | `ChapterDetail` (404 if unknown or not available, 403 `locked`) |
+| POST | `/api/chapters/<slug>/read` | none | `{ "readAt": string, "xpAwarded": number }`; idempotent, `xpAwarded` is 0 after the first call; 403 `locked` |
+| GET | `/api/exercises/<slug>` | none | `ExerciseDetail`; 403 `locked` if its chapter is locked |
+| POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }`; 403 `locked` if its chapter is locked |
 | GET | `/api/stats` | none | `Stats` |
 
 ```ts
@@ -27,6 +27,7 @@ interface CategoryWithChapters {
 interface ChapterSummary {
   slug: string; title: string; order: number; must: boolean;
   available: boolean;                          // chapter file exists; false = "not yet available", the rest below is null/0
+  locked: boolean;                             // !unlocked (see Unlocking), for written and unwritten chapters alike
   summary: string | null; readingMinutes: number | null;
   xp: number;                                  // XP for marking it read
   read: boolean;
@@ -65,8 +66,10 @@ interface Stats {
   categories: { slug: string; title: string; topicCount: number; read: number; percent: number }[];  // course order
   must: { total: number; read: number; percent: number };  // all MUST topics in the curriculum
   exercises: { solved: number; available: number };
+  next: { slug: string; title: string; available: boolean } | null;  // the frontier ("Continue learning"); available false = not written yet, the learner waits; null when every chapter is read
 }
 ```
+- **Unlocking** (computed, not stored, D20): the sequence is ALL chapters (every curriculum topic, written or not) in course order = `categories.position`, then `chapters.position`; unwritten topics are not skipped. A chapter is unlocked iff it is read, or it is the first unread chapter in that order (the **frontier**). `locked = !unlocked`. So exactly one unread chapter is open; read chapters always stay open. If the frontier is unwritten (`available: false, locked: false`) the learner waits there and every later chapter stays locked. Completing = marking read; exercises are not required. Unwritten chapters still return 404 (checked before `locked`).
 - **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount`.
 - **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`. Each awarded once (D9).
 - **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise). `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.

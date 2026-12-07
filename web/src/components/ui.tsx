@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ApiError } from "./api";
 
 export function ProgressBar({ percent, className = "bg-violet-500" }: { percent: number; className?: string }) {
@@ -28,7 +29,19 @@ export function Loading({ label = "Loading" }: { label?: string }) {
 export function LoadError({ error }: { error: ApiError | Error }) {
   return (
     <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200">
-      {"status" in error && error.status === 404 ? "Not found, or not available yet." : `Could not load: ${error.message}`}
+      {"status" in error && error.status === 404 ? (
+        "Not found, or not available yet."
+      ) : "status" in error && error.code === "locked" ? (
+        <>
+          <Lock className="mr-1 inline h-4 w-4 align-[-2px]" />
+          {error.message}{" "}
+          <Link href="/chapters" className="font-semibold underline hover:text-rose-100">
+            Back to the curriculum
+          </Link>
+        </>
+      ) : (
+        `Could not load: ${error.message}`
+      )}
     </div>
   );
 }
@@ -45,6 +58,14 @@ export function Bolt({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
       <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+    </svg>
+  );
+}
+
+export function Lock({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z" />
     </svg>
   );
 }

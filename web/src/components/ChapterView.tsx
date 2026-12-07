@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { type ChapterDetail, fetcher, postJson } from "./api";
+import { type ChapterDetail, fetcher, postJson, type Stats } from "./api";
 import { Markdown } from "./Markdown";
 import { Bolt, DifficultyBadge, LoadError, Loading, MustBadge } from "./ui";
 
@@ -13,6 +13,7 @@ export function ChapterView({ slug }: { slug: string }) {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const [gained, setGained] = useState<number | null>(null);
+  const [next, setNext] = useState<Stats["next"]>(null);
   const [markError, setMarkError] = useState<string>();
 
   if (error) return <LoadError error={error} />;
@@ -24,7 +25,8 @@ export function ChapterView({ slug }: { slug: string }) {
     try {
       const r = await postJson<{ readAt: string; xpAwarded: number }>(`${key}/read`);
       setGained(r.xpAwarded);
-      await Promise.all([mutate(key), mutate("/api/stats"), mutate("/api/chapters")]);
+      const [, stats] = await Promise.all([mutate(key), mutate<Stats>("/api/stats"), mutate("/api/chapters")]);
+      setNext(stats?.next ?? null);
     } catch (e) {
       setMarkError((e as Error).message);
     } finally {
@@ -97,6 +99,15 @@ export function ChapterView({ slug }: { slug: string }) {
 
       <footer className="mt-12 flex flex-col items-start gap-2 border-t border-zinc-800 pt-6">
         {readButton}
+        {next?.available && (
+          <Link
+            href={`/chapters/${next.slug}`}
+            className="mt-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white hover:bg-violet-500"
+          >
+            Next chapter: {next.title} →
+          </Link>
+        )}
+        {next && !next.available && <p className="mt-2 text-sm text-zinc-400">Next chapter coming soon: {next.title}</p>}
         {markError && <p role="alert" className="text-sm text-rose-300">{markError}</p>}
       </footer>
     </article>
