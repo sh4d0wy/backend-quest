@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bootstrapping: see `.claude/plans/0001-bootstrap-mvp.md` for the active plan. Once each package is scaffolded, add its real dev/build/lint/test commands (including how to run a single test) here.
 
-Known so far: pnpm workspace (`web`, `judge`); `pnpm db:up` starts dev Postgres (Docker, port 5433); copy `.env.example` to `.env`.
+Known so far: pnpm workspace (`web`, `judge`); `pnpm db:up` starts dev Postgres (Docker, port 5434); copy `.env.example` to `.env`.
 
 ## What is being built
 

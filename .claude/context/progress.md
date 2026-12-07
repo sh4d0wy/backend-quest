@@ -10,8 +10,8 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
 
 ## backend
-- [ ] P1: Scaffold Next.js app in `web/` (TS, App Router, `src/` dir, ESLint), Drizzle + `postgres` driver, scripts `db:generate`/`db:migrate`/`db:seed`
-- [ ] P1: Schema: chapters, exercises, chapter_progress, submissions, activity_days, xp_events; record it in contracts.md
+- [x] done: Scaffold Next.js 16 app in `web/` (TS, App Router, src/, ESLint, Tailwind) with Drizzle + postgres driver, db:generate/migrate/seed scripts reading the root `.env`
+- [x] done: Drizzle schema (chapters, exercises, chapter_progress, submissions, activity_days, xp_events) + migration 0000_init; summary in contracts.md
 - [ ] P2: Seed script syncing `content/` metadata into the DB
 - [ ] P2: Route handlers: chapter list + progress, chapter detail, mark read, submit (calls judge), dashboard stats (XP, streaks, % per category)
 
@@ -21,11 +21,11 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [ ] P2: Exercise page (Monaco editor, submit, per-test verdict table)
 
 ## judge
-- [ ] P1: Exercise/test-case format + judge interface in contracts.md
-- [ ] P1: `judge/` package: Docker runner (D7), verdicts AC/WA/TLE/MLE/RE/CE + time, vitest suite incl. malicious submissions
+- [x] done: exercise format (`content/exercises/<slug>/{problem.md,starter.js,tests.json}`, CJS named export, JSON args/expected, deep-equal, hidden cases, limits) + `runSubmission` interface in contracts.md
+- [~] P1: `judge/` package: Docker runner (D7), verdicts AC/WA/TLE/MLE/RE/CE + time, vitest suite incl. malicious submissions
 
 ## content
-- [ ] P1: Transcribe all `topics_to_cover/*.png` into `context/curriculum.md` (category, topic, MUST flag)
-- [ ] P1: Chapter format in contracts.md; pilot MUST chapter
+- [~] P1: Transcribe all `topics_to_cover/*.png` into `context/curriculum.md` (category, topic, MUST flag)
+- [~] P1: Chapter format in contracts.md; pilot MUST chapter
 - [ ] P1 (after judge format): pilot exercise for the pilot chapter
 - [ ] P3: Chapters + exercises in MUST-first order, in batches
