@@ -26,6 +26,7 @@ export const chapters = pgTable("chapters", {
   xp: integer().notNull(),
   summary: text(),
   readingMinutes: integer(),
+  definition: text(), // one-line glossary entry from content/glossary.json
   createdAt: createdAt(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

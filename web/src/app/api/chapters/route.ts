@@ -21,7 +21,7 @@ export const GET = route(async () => {
         const own = exs.filter((e) => e.chapterId === ch.id);
         return {
           slug: ch.slug, title: ch.title, order: ch.position, must: ch.isMust, available: ch.available, locked: locked.has(ch.id),
-          summary: ch.summary, readingMinutes: ch.readingMinutes, xp: ch.xp, read: readAt !== null,
+          summary: ch.summary, readingMinutes: ch.readingMinutes, definition: ch.definition, xp: ch.xp, read: readAt !== null,
           exercises: { total: own.length, solved: own.filter((e) => solved.has(e.id)).length },
         };
       }),

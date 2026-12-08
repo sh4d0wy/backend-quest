@@ -1,12 +1,13 @@
 // Syncs content metadata into the DB, upserting by slug. Re-runnable. Never deletes a row that has learner state (D9):
 // stale rows without it are deleted, stale rows with it stay (chapters become unavailable).
 // Sources: content/categories.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
-// chapter frontmatter (wins over curriculum.md), exercise problem.md frontmatter + tests.json.
+// chapter frontmatter (wins over curriculum.md), content/glossary.json, exercise problem.md frontmatter + tests.json.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, exists, inArray, not, notInArray, sql } from "drizzle-orm";
 import { loadExercise } from "judge";
 import { CONTENT_DIR, REPO_ROOT, SLUG, chapterFile, exerciseDir, readIfExists, splitFrontmatter } from "../server/content";
+import { parseGlossary } from "../server/glossary";
 import { db } from "./index";
 import { categories, chapterProgress, chapters, exercises, submissions, xpEvents } from "./schema";
 
@@ -89,6 +90,7 @@ async function main() {
   const topics = await readCurriculum();
   const files = await readChapterFiles(catSlugs);
   const exs = await readExerciseDirs(new Set(files.keys()));
+  const glossary = parseGlossary(await readIfExists(join(CONTENT_DIR, "glossary.json")), topics.map((t) => t.slug));
 
   // Self-check: curriculum.md and categories.json must agree, so "% done" denominators match the listed topics.
   for (const c of cats) {
@@ -108,10 +110,10 @@ async function main() {
 
     const ids = new Map(
       (await tx.insert(chapters)
-        .values(chapterRows.map((c) => ({ slug: c.slug, title: c.title, category: c.category, isMust: c.must, position: c.order, available: c.available, xp: c.xp, summary: c.summary, readingMinutes: c.readingMinutes })))
+        .values(chapterRows.map((c) => ({ slug: c.slug, title: c.title, category: c.category, isMust: c.must, position: c.order, available: c.available, xp: c.xp, summary: c.summary, readingMinutes: c.readingMinutes, definition: glossary.definitions.get(c.slug) ?? null })))
         .onConflictDoUpdate({
           target: chapters.slug,
-          set: { title: sql`excluded.title`, category: sql`excluded.category`, isMust: sql`excluded.is_must`, position: sql`excluded.position`, available: sql`excluded.available`, xp: sql`excluded.xp`, summary: sql`excluded.summary`, readingMinutes: sql`excluded.reading_minutes`, updatedAt: sql`now()` },
+          set: { title: sql`excluded.title`, category: sql`excluded.category`, isMust: sql`excluded.is_must`, position: sql`excluded.position`, available: sql`excluded.available`, xp: sql`excluded.xp`, summary: sql`excluded.summary`, readingMinutes: sql`excluded.reading_minutes`, definition: sql`excluded.definition`, updatedAt: sql`now()` },
         })
         .returning({ id: chapters.id, slug: chapters.slug })).map((r) => [r.slug, r.id]),
     );
@@ -143,6 +145,7 @@ async function main() {
 
     console.log(`db:seed: ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises`);
     if (deletedEx.length || deletedCh.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedCh].map((r) => r.slug).join(", ")}`);
+    if (glossary.missing.length) console.warn(`db:seed: ${glossary.missing.length} topics have no glossary definition: ${glossary.missing.join(", ")}`);
     if (kept.length) console.warn(`db:seed: kept stale chapters with progress (now unavailable): ${kept.map((r) => r.slug).join(", ")}`);
   });
 }
