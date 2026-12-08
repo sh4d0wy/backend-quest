@@ -29,6 +29,7 @@ interface ChapterSummary {
   available: boolean;                          // chapter file exists; false = "not yet available", the rest below is null/0
   locked: boolean;                             // !unlocked (see Unlocking), for written and unwritten chapters alike
   summary: string | null; readingMinutes: number | null;
+  definition: string | null;                   // one-line glossary definition from content/glossary.json, set for written and unwritten topics alike
   xp: number;                                  // XP for marking it read
   read: boolean;
   exercises: { total: number; solved: number };
@@ -77,12 +78,12 @@ interface Stats {
 ## Database schema summary (owner: backend)
 Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Single learner, no users table. Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. User-state FKs are ON DELETE NO ACTION, so a re-seed can't silently delete progress.
 
-**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/categories.json`, the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
+**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/categories.json`, the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
 
 | Table | Key columns | Notes |
 |-------|-------------|-------|
 | `categories` | `slug` text PK, `title`, `position` (course order), `topic_count`, `must_count` | Synced from `content/categories.json`. |
-| `chapters` | `id` serial PK, `slug` unique, `title`, `category` (= categories.slug, no FK), `is_must`, `position` (order within category), `available`, `xp`, `summary` (null), `reading_minutes` (null), `created_at`, `updated_at` | One row per curriculum topic (D16). `available` = the chapter file exists; `summary`/`reading_minutes` are null until then, `xp` defaults to 20 MUST / 10 other. The body stays in the file. |
+| `chapters` | `id` serial PK, `slug` unique, `title`, `category` (= categories.slug, no FK), `is_must`, `position` (order within category), `available`, `xp`, `summary` (null), `reading_minutes` (null), `definition` (null), `created_at`, `updated_at` | One row per curriculum topic (D16). `available` = the chapter file exists; `summary`/`reading_minutes` are null until then, `xp` defaults to 20 MUST / 10 other. `definition` comes from `content/glossary.json` (any topic, written or not). The body stays in the file. |
 | `exercises` | `id` serial PK, `slug` unique, `chapter_id` -> chapters, `title`, `position` (index in the chapter's `exercises` list, 1000 if unlisted), `difficulty`, `xp`, `created_at`, `updated_at` | Synced from `content/exercises/<slug>/problem.md` (dirs without `problem.md` are skipped). |
 | `chapter_progress` | `chapter_id` PK -> chapters, `read_at` | One row per chapter marked read. |
 | `submissions` | `id` serial PK, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (the whole JudgeResult, null = pending), `created_at`, `judged_at` | Inserted before judging, updated with the verdict after. An exercise is solved iff it has a submission with verdict AC. |
@@ -171,6 +172,7 @@ Human-readable topic list: `.claude/context/curriculum.md` (all 128 topics, slug
 ```
 content/
   categories.json                              # the 10 categories, see below
+  glossary.json                                # one-line definition per topic slug, see below
   chapters/<category-slug>/<topic-slug>.md     # one file per chapter
   assets/<topic-slug>/<file>.(svg|png|webp)    # images, only when Mermaid can't express it
   exercises/...                                # layout defined by judge in "Exercise & test-case format"
@@ -182,6 +184,12 @@ A chapter file exists only once it is written; topics without a file are "not ye
 [{ "slug": "backend-architecture", "title": "Backend Architecture", "order": 1, "topicCount": 12, "mustCount": 4 }]
 ```
 `topicCount`/`mustCount` are the totals from the curriculum (including unwritten chapters), so "% done per category" can use them as the denominator.
+
+**`content/glossary.json`**: an object mapping topic slug to a one-line definition, in course order.
+```json
+{ "saga-pattern": "A sequence of local transactions across services, where each step has a compensating action that undoes it if a later step fails." }
+```
+Plain text (no Markdown), one sentence, at most 200 characters, says what the term *is* (not "In this chapter..."). Every curriculum topic should have an entry; the seed fails on a key that is not a curriculum slug, on an empty or over-long value, and warns (does not fail) on a missing topic. The reader shows it in a side panel when a `/chapters/<slug>` link is clicked, and on the `/glossary` page.
 
 **Chapter file**: UTF-8 Markdown with YAML frontmatter between `---` lines. All fields required unless marked optional.
 
@@ -217,7 +225,7 @@ exercises: []   # e.g. [idempotency-key-store] once that exercise exists
 - **Code**: fenced blocks with a language tag (`js`, `ts`, `sql`, `http`, `bash`, `json`, `yaml`).
 - **Images**: `![alt text](/content-assets/<topic-slug>/<file>.svg)`. The web app serves `content/assets/**` at `/content-assets/**`. Alt text is required.
 - **Interview questions**: each is a `### Q: <question>` heading followed by the model answer as normal paragraphs/lists.
-- **Links to other chapters**: `[text](/chapters/<topic-slug>)`; the web app routes that to the chapter (by global slug).
+- **Links to other chapters**: `[text](/chapters/<topic-slug>)`; clicking one opens a glossary side panel for that topic (definition, status, and a link to the chapter when it is unlocked), so linking to unwritten or locked topics is fine.
 
 **Exercise `problem.md` metadata** (the judge's section defines the directory and the other files): YAML frontmatter, then the statement in the same Markdown dialect as chapters (starts at `##`).
 
