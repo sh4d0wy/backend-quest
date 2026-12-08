@@ -7,6 +7,7 @@ import { Suspense } from "react";
 const LINKS = [
   { href: "/dashboard", label: "Quest log", match: "/dashboard" },
   { href: "/chapters", label: "Skill map", match: "/chapters" },
+  { href: "/glossary", label: "Glossary", match: "/glossary" },
 ];
 
 function Links({ path }: { path?: string }) {

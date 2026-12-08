@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GlossaryProvider } from "@/components/Glossary";
 import { HeaderStats } from "@/components/HeaderStats";
 import { NavLinks } from "@/components/NavLinks";
 import "@/components/quest.css";
@@ -35,7 +36,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         </nav>
       </header>
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
-        {children}
+        <GlossaryProvider>{children}</GlossaryProvider>
       </main>
     </div>
   );

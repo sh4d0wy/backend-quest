@@ -12,6 +12,7 @@ export interface ChapterSummary {
   locked: boolean; // after the frontier (first unread chapter in course order), written or not
   summary: string | null;
   readingMinutes: number | null;
+  definition: string | null; // one-line glossary entry; may be absent from older servers, read it with ??
   xp: number;
   read: boolean;
   exercises: { total: number; solved: number };

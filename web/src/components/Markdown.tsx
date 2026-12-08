@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { chapterSlug, TermLink } from "./Glossary";
 import { Mermaid } from "./Mermaid";
 
 /** Chapter/problem Markdown per "Chapter content format": GFM, no raw HTML, client-side Mermaid. */
@@ -27,6 +28,8 @@ export function Markdown({ children }: { children: string }) {
             return <p className={caption ? "caption" : undefined}>{children}</p>;
           },
           a({ href = "", children }) {
+            const slug = chapterSlug(href); // chapter links open the glossary drawer (contracts.md)
+            if (slug) return <TermLink slug={slug} href={href}>{children}</TermLink>;
             if (href.startsWith("/")) return <Link href={href}>{children}</Link>;
             return (
               <a href={href} target="_blank" rel="noopener noreferrer">
