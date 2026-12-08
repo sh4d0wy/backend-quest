@@ -1,3 +1,5 @@
+# Self-host: `docker compose up --build`, then open http://localhost:3000.
+# Dev: `pnpm db:up` starts only `db`; run the app with `pnpm dev`.
 services:
   db:
     image: postgres:18
@@ -6,8 +8,38 @@ services:
       POSTGRES_PASSWORD: course
       POSTGRES_DB: course
     ports:
-      - "5434:5432" # 5432 = system Postgres, 5433 = another project
+      - "127.0.0.1:5434:5432" # localhost only; 5432 = system Postgres, 5433 = another project
     volumes:
       - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "course", "-d", "course"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Never runs anything: it only makes compose pull the judge's sandbox image (the judge uses --pull never).
+  sandbox-image:
+    image: node:24-alpine
+    command: ["true"]
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      sandbox-image:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://course:course@db:5432/course
+      STREAK_TZ: ${STREAK_TZ:-UTC} # the container runs in UTC; set your zone in .env, e.g. STREAK_TZ=Asia/Kolkata
+    ports:
+      # localhost only: the app has no auth and runs submitted code, never publish it on 0.0.0.0.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # Root-equivalent access to the host's Docker: fine on your own machine, never on a shared server.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./content:/app/content:ro
+    restart: unless-stopped
+
 volumes:
   pgdata:

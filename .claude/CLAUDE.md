@@ -12,6 +12,7 @@ Run from the repo root (pnpm workspace: `web`, `judge`). First time: `cp .env.ex
 
 | Task | Command |
 |------|---------|
+| Run the whole app in Docker (self-host, D24) | `docker compose up -d --build` |
 | Start dev Postgres (Docker, host port 5434) | `pnpm db:up` |
 | Apply migrations / seed content metadata | `pnpm -F web db:migrate` / `pnpm -F web db:seed` |
 | New migration after editing `web/src/db/schema.ts` | `pnpm -F web db:generate` |

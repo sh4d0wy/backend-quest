@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: course
+          POSTGRES_PASSWORD: course
+          POSTGRES_DB: course
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U course -d course"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgres://course:course@localhost:5434/course
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F web lint
+      - run: pnpm -F web test
+      - run: pnpm -F judge typecheck
+      - run: docker pull node:24-alpine
+      - run: pnpm -F judge test
+      # The seed validates every content file and writes nothing if one is invalid: this is the gate for content PRs.
+      - run: pnpm -F web db:migrate
+      - run: pnpm -F web db:seed
+      - run: pnpm -F web build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build .
