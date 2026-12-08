@@ -124,7 +124,7 @@ function Drawer({ entry: { ch, category }, from, onClose }: { entry: Entry; from
       >
         <div className="flex items-center justify-between gap-3 border-b border-ink-800 px-5 py-3">
           <p className="truncate font-display text-xs font-bold tracking-[0.25em] text-ink-400 uppercase">
-            <span className="text-signal">Codex</span> · Zone {category.order} · {category.title}
+            <span className="text-signal">Glossary</span> · Zone {category.order} · {category.title}
           </p>
           <button
             type="button"
@@ -197,7 +197,6 @@ export function GlossaryIndex() {
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="rise">
         <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Glossary</p>
-        <h1 className="mt-1 font-display text-4xl font-bold tracking-tight">The codex</h1>
         <p className="mt-2 max-w-xl text-ink-400">Every topic on the map in one line. Open a term to see where it sits on your path.</p>
       </header>
 
