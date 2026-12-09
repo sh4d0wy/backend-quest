@@ -16,11 +16,37 @@ export interface ChapterSummary {
   xp: number;
   read: boolean;
   exercises: { total: number; solved: number };
+  problems: { total: number; done: number }; // LeetCode problems of this chapter; 0/0 for Backend
 }
 export interface ChapterList {
-  categories: { slug: string; title: string; order: number; topicCount: number; mustCount: number; chapters: ChapterSummary[] }[];
+  subjects: { slug: string; title: string; order: number }[];
+  categories: { subject: string; slug: string; title: string; order: number; topicCount: number; mustCount: number; chapters: ChapterSummary[] }[];
+}
+export interface Problem {
+  slug: string; // LeetCode titleSlug
+  title: string;
+  difficulty: Difficulty;
+  url: string;
+  neetcode150: boolean;
+  xp: number;
+  done: boolean;
+}
+export interface ProblemBook {
+  category: { slug: string; title: string; subject: string };
+  chapters: { slug: string; title: string; available: boolean; locked: boolean; problems: Problem[] }[];
+}
+export interface LeetCodeAccount {
+  username: string | null;
+  syncedAt: string | null;
+  lastError: string | null;
+}
+export interface SyncResult {
+  matched: string[];
+  xpAwarded: number;
+  syncedAt: string;
 }
 export interface ChapterDetail {
+  subject: string;
   slug: string;
   title: string;
   category: string;
@@ -32,6 +58,7 @@ export interface ChapterDetail {
   markdown: string;
   readAt: string | null;
   exercises: { slug: string; title: string; difficulty: Difficulty; xp: number; solved: boolean }[];
+  problems: Problem[]; // [] for Backend
 }
 export interface ExerciseDetail {
   slug: string;
@@ -52,10 +79,19 @@ export interface ExerciseDetail {
 export interface Stats {
   xp: number;
   streak: { current: number; longest: number; activeToday: boolean; today: string; timeZone: string };
-  categories: { slug: string; title: string; topicCount: number; read: number; percent: number }[];
-  must: { total: number; read: number; percent: number };
+  subjects: SubjectStats[]; // subject order
+  categories: { subject: string; slug: string; title: string; topicCount: number; read: number; percent: number }[];
   exercises: { solved: number; available: number };
-  next: { slug: string; title: string; available: boolean } | null; // the frontier; may be unwritten; null = course done
+  problems: { done: number; total: number; neetcode150: { done: number; total: number } };
+}
+export interface SubjectStats {
+  slug: string;
+  title: string;
+  topicCount: number;
+  read: number;
+  percent: number;
+  must: { total: number; read: number; percent: number };
+  next: { slug: string; title: string; available: boolean } | null; // this subject's frontier; may be unwritten; null = subject done
 }
 export interface SubmitResponse {
   submissionId: number;
@@ -84,9 +120,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 /** SWR fetcher: GET a JSON endpoint. */
 export const fetcher = <T,>(url: string) => request<T>(url);
 
-export const postJson = <T,>(url: string, data?: unknown) =>
+export const postJson = <T,>(url: string, data?: unknown, method = "POST") =>
   request<T>(url, {
-    method: "POST",
+    method,
     headers: data === undefined ? undefined : { "Content-Type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
+
+export const putJson = <T,>(url: string, data: unknown) => postJson<T>(url, data, "PUT");
+
+/** Skill map URL for a subject (backend is the default tab), optionally scrolled to a category. */
+export const skillMapHref = (subject: string, anchor?: string) =>
+  `/chapters${subject === "backend" ? "" : `?subject=${subject}`}${anchor ? `#${anchor}` : ""}`;

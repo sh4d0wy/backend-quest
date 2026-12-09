@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { type ChapterDetail, fetcher, postJson, type Stats } from "./api";
+import { type ChapterDetail, type ChapterList, fetcher, postJson, skillMapHref, type Stats, type SubjectStats } from "./api";
 import { Markdown } from "./Markdown";
+import { ProblemRow } from "./Problems";
 import { Bolt, Check, DifficultyBadge, LoadError, Loading, MustBadge, XpChip } from "./ui";
 
 export function ChapterView({ slug }: { slug: string }) {
@@ -13,11 +14,13 @@ export function ChapterView({ slug }: { slug: string }) {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const [gained, setGained] = useState<number | null>(null);
-  const [next, setNext] = useState<Stats["next"]>(null);
+  const { data: list } = useSWR<ChapterList>("/api/chapters", fetcher); // category title for the problem book link
+  const [next, setNext] = useState<SubjectStats["next"]>(null);
   const [markError, setMarkError] = useState<string>();
 
   if (error) return <LoadError error={error} />;
   if (!data) return <Loading label="Loading chapter" />;
+  const subject = data.subject;
 
   async function markRead() {
     setBusy(true);
@@ -26,7 +29,7 @@ export function ChapterView({ slug }: { slug: string }) {
       const r = await postJson<{ readAt: string; xpAwarded: number }>(`${key}/read`);
       setGained(r.xpAwarded);
       const [, stats] = await Promise.all([mutate(key), mutate<Stats>("/api/stats"), mutate("/api/chapters")]);
-      setNext(stats?.next ?? null);
+      setNext(stats?.subjects.find((s) => s.slug === subject)?.next ?? null);
     } catch (e) {
       setMarkError((e as Error).message);
     } finally {
@@ -71,7 +74,7 @@ export function ChapterView({ slug }: { slug: string }) {
   return (
     <article className="mx-auto max-w-[46rem]">
       <div aria-hidden className="reading-progress fixed inset-x-0 top-0 z-30 h-0.5 bg-signal shadow-[0_0_8px_var(--signal)]" />
-      <Link href={`/chapters#${data.category}`} className="text-sm text-ink-400 transition-colors hover:text-signal">
+      <Link href={skillMapHref(data.subject, data.category)} className="text-sm text-ink-400 transition-colors hover:text-signal">
         ← Skill map
       </Link>
       <header className="rise mt-4 mb-10 border-b border-ink-800 pb-8">
@@ -91,6 +94,26 @@ export function ChapterView({ slug }: { slug: string }) {
       </header>
 
       <Markdown>{data.markdown}</Markdown>
+
+      {data.problems.length > 0 && (
+        <section className="mt-14" aria-labelledby="practice-problems">
+          <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Drills · on LeetCode</p>
+          <h2 id="practice-problems" className="mb-1 font-display text-2xl font-bold">
+            Practice problems
+          </h2>
+          <p className="mb-4 text-sm text-ink-400">
+            {data.problems.filter((p) => p.done).length} of {data.problems.length} done. Solve each on LeetCode, then tick it here.
+          </p>
+          <ul className="space-y-2">
+            {data.problems.map((p) => (
+              <ProblemRow key={p.slug} p={p} />
+            ))}
+          </ul>
+          <Link href={`/problems/${data.category}`} className="mt-4 inline-block text-sm font-semibold text-signal underline-offset-2 hover:underline">
+            All {list?.categories.find((c) => c.slug === data.category)?.title ?? "zone"} problems →
+          </Link>
+        </section>
+      )}
 
       {data.exercises.length > 0 && (
         <section className="mt-14">

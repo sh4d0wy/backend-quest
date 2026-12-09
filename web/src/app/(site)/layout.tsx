@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GlossaryProvider } from "@/components/Glossary";
 import { HeaderStats } from "@/components/HeaderStats";
+import { SyncToast } from "@/components/leetcode";
 import { NavLinks } from "@/components/NavLinks";
 import "@/components/quest.css";
 
@@ -38,6 +39,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
         <GlossaryProvider>{children}</GlossaryProvider>
       </main>
+      <SyncToast />
     </div>
   );
 }
