@@ -15,7 +15,7 @@ export async function solvedExerciseIds() {
 export async function courseChapters() {
   const rows = await db.select({
     id: chapters.id, slug: chapters.slug, title: chapters.title, available: chapters.available, category: chapters.category,
-    subject: categories.subject, read: isNotNull(chapterProgress.chapterId).mapWith(Boolean),
+    subject: categories.subject, read: isNotNull(chapterProgress.chapterId).mapWith(Boolean), readAt: chapterProgress.readAt,
   })
     .from(chapters)
     .innerJoin(categories, eq(categories.slug, chapters.category))
@@ -38,7 +38,7 @@ export async function problemsOf(chapterIds: number[]) {
     .leftJoin(problemProgress, eq(problemProgress.problemId, problems.id))
     .where(inArray(problems.chapterId, chapterIds)).orderBy(asc(problems.position));
   return rows.map(({ p, doneAt }) => ({
-    chapterId: p.chapterId,
+    chapterId: p.chapterId, doneAt,
     problem: { slug: p.slug, title: p.title, difficulty: p.difficulty, url: problemUrl(p.slug), neetcode150: p.neetcode150, xp: p.xp, done: doneAt !== null },
   }));
 }

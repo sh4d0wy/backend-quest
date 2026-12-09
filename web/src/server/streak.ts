@@ -6,7 +6,7 @@ export const TIME_ZONE = process.env.STREAK_TZ || Intl.DateTimeFormat().resolved
 const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 export const dayOf = (d: Date = new Date()) => fmt.format(d);
 
-const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+export const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 /** Current/longest run of consecutive days. The current streak survives until today ends, so a run ending yesterday still counts. */
 export function computeStreak(days: string[], today: string) {

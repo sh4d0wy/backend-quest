@@ -29,6 +29,13 @@
       "when": 1796831900085,
       "tag": "0003_subjects_problems",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796838354451,
+      "tag": "0004_study_plan",
+      "breakpoints": true
     }
   ]
 }

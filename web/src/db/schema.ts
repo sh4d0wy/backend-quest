@@ -79,6 +79,12 @@ export const leetcodeAccount = pgTable("leetcode_account", {
   lastError: text(),
 });
 
+// The 90-day plan's day 1 (D32); single row, no row = not started.
+export const studyPlan = pgTable("study_plan", {
+  id: integer().primaryKey().default(1),
+  startDay: date().notNull(),
+});
+
 // Single learner: one row per chapter marked read.
 export const chapterProgress = pgTable("chapter_progress", {
   chapterId: integer().primaryKey().references(() => chapters.id),
