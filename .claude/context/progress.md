@@ -16,6 +16,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 - [x] done: Plan 0003 E2E in Chrome (2026-12-09): DSA tab + problem book node, chapter Practice problems (LeetCode links new tab, noopener), tick +10 XP / untick keeps XP / re-tick +0, mark read unlocks next DSA chapter while Backend frontier stays, problem book locks, PUT on locked problem 403, dashboard per-subject blocks, 50/50 DSA chapters render with no failed diagrams, no console errors; docker image rebuilt; learner tables reset. Live LeetCode sync not yet verified (needs user's username + OK)
 - [x] done: plan 0004, contracts (`/api/plan`, `study_plan`), D32
+- [x] done: Plan 0004 E2E in Chrome (2026-12-09): plan started 2 days back with backdated rows shows 🤩 day 1 (6/6), 🙂 day 2 frozen at 3/5 while its checklist shows 4/5 "(3 by that day's end)", live 😞 today (1/5), future days blank; Dec 2026–Mar 2027 grids; no console errors; learner tables reset
 
 ## backend
 - [x] done: B2 (plan 0004): migration `0004_study_plan` (single-row `study_plan`), pure `server/plan.ts` (`unitDay`, `dayMood`, `buildPlan`, UTC day-number date math) + 4 node:tests, `GET`/`PUT /api/plan` per contracts.md in 4 queries (plan row, `courseChapters()` now with `readAt`, exercises with min AC time, `problemsOf()` now with `doneAt`); verified 90 days / 377 items (128 + 3 + 50 + 196) and frozen counts on backdated rows, learner tables left empty
