@@ -14,6 +14,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Public open-source self-host release (plan 0002, D24): Dockerfile + compose web/sandbox-image services (localhost-only ports, Docker socket, content mount), MIT/CC BY 4.0 licenses, GitHub Actions CI, README quick start + security section
 - [x] done: plan 0003, contracts (subjects, problems, problem book, LeetCode sync, per-subject stats/unlock), D26–D29
 
+- [x] done: Plan 0003 E2E in Chrome (2026-12-09): DSA tab + problem book node, chapter Practice problems (LeetCode links new tab, noopener), tick +10 XP / untick keeps XP / re-tick +0, mark read unlocks next DSA chapter while Backend frontier stays, problem book locks, PUT on locked problem 403, dashboard per-subject blocks, 50/50 DSA chapters render with no failed diagrams, no console errors; docker image rebuilt; learner tables reset. Live LeetCode sync not yet verified (needs user's username + OK)
 ## backend
 - [x] done: B1 (plan 0003): migration `0003_subjects_problems` (subjects, `categories.subject`, problems, problem_progress, leetcode_account, `xp_events.problem_id` + widened UNIQUE; additive, progress survives), seed reads subjects.json (missing = backend only) and problems.json via `parseProblems` (dup/bad slug, non-DSA chapter, difficulty, NC150 = 150), per-subject unlock frontier, chapters/detail/stats per new contract, problem book, PUT problem done (403 locked, XP once), LeetCode GET/PUT/sync (`parseRecentAc`, 60 s skip, 502 `leetcode_unavailable` + lastError); 32 node:tests
 - [x] done: Glossary: nullable `chapters.definition` (migration `0002_chapter_definition`), seed loads `content/glossary.json` via `parseGlossary` in `web/src/server/glossary.ts` (missing file = `{}`, fails on unknown slug / empty / >200 chars, warns on missing topics; node:test added), `GET /api/chapters` returns `definition` (128/128 seeded)
@@ -38,7 +39,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 
 ## content
 - [x] done: C1 (plan 0003): subjects.json, `subject` on categories.json + DSA categories, DSA topic tables in curriculum.md, problems.json (all NeetCode 150 + extras), DSA glossary entries (50 DSA topics/33 MUST in 19 categories, 196 problems = 150 NC150 + 46 extras, validated; NC150 list from memory, neetcode.io is a SPA and WebFetch returned nothing)
-- [ ] C2 (plan 0003): write every DSA chapter (parallel batches by category, course order)
+- [x] done: C2 (plan 0003): all 50 DSA chapters written in 5 parallel batches (frontmatter/sections/captions script-checked, every /chapters link resolves, all 72 Mermaid diagrams render)
 - [x] Glossary: `content/glossary.json`, one-line definition for all 128 curriculum topics (done: 128 entries in course order, validated against curriculum slugs, all <=200 chars, plain text)
 - [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
 - [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
