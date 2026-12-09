@@ -93,6 +93,32 @@ export interface SubjectStats {
   must: { total: number; read: number; percent: number };
   next: { slug: string; title: string; available: boolean } | null; // this subject's frontier; may be unwritten; null = subject done
 }
+/** GET/PUT /api/plan: the 90-day study plan (D32). */
+export interface Plan {
+  startDay: string; // YYYY-MM-DD, D15 zone
+  endDay: string; // startDay + 89 days
+  today: string;
+  dayNumber: number; // today's day: 1..90; > 90 after the plan ended
+  days: PlanDay[]; // exactly 90, day 1 first
+}
+export interface PlanDay {
+  n: number; // 1..90
+  date: string; // YYYY-MM-DD
+  done: number; // items finished on or before `date` (frozen at the day's end)
+  total: number; // items.length
+  mood: "sad" | "smile" | "starry" | null; // null for days after today
+  items: PlanItem[]; // backend items, then dsa items, course order
+}
+export interface PlanItem {
+  kind: "chapter" | "exercise" | "problem";
+  subject: string;
+  slug: string;
+  title: string;
+  href: string; // /chapters/<slug>, /exercises/<slug>, or the LeetCode problem URL
+  available: boolean; // false = chapter (or an exercise/problem's chapter) not written yet
+  locked: boolean; // its chapter is locked (D20)
+  done: boolean; // done now
+}
 export interface SubmitResponse {
   submissionId: number;
   result: JudgeResult;

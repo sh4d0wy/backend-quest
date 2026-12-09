@@ -8,9 +8,9 @@ import { Bolt } from "./ui";
 const ACCOUNT = "/api/leetcode";
 const STALE_MS = 5 * 60_000;
 
-/** Revalidate everything a problem mark can change: stats, chapter list/detail, problem books, the account. */
+/** Revalidate everything a problem mark can change: stats, chapter list/detail, problem books, the account, the 90-day plan. */
 export const refreshProgress = () =>
-  mutate((key) => typeof key === "string" && /^\/api\/(stats|chapters|categories|leetcode)\b/.test(key));
+  mutate((key) => typeof key === "string" && /^\/api\/(stats|chapters|categories|leetcode|plan)\b/.test(key));
 
 // Toast store: one message at a time, rendered once by <SyncToast /> in the site layout.
 let toast: { text: string; id: number } | null = null;

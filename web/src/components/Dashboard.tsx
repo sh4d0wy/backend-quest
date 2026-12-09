@@ -4,6 +4,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { fetcher, skillMapHref, type Stats, type SubjectStats } from "./api";
 import { LeetCodePanel } from "./leetcode";
+import { PlanCalendar } from "./PlanCalendar";
 import { Bolt, CountUp, Flame, LoadError, Loading, Lock, Ring } from "./ui";
 
 const pct = (n: number, of: number) => (of ? (100 * n) / of : 0);
@@ -147,6 +148,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-8">
+      <PlanCalendar />
       <section className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="panel panel-ticks rise relative overflow-hidden rounded-xl p-6 sm:p-8">
           <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Quest log</p>

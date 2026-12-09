@@ -28,7 +28,7 @@ export function ChapterView({ slug }: { slug: string }) {
     try {
       const r = await postJson<{ readAt: string; xpAwarded: number }>(`${key}/read`);
       setGained(r.xpAwarded);
-      const [, stats] = await Promise.all([mutate(key), mutate<Stats>("/api/stats"), mutate("/api/chapters")]);
+      const [, stats] = await Promise.all([mutate(key), mutate<Stats>("/api/stats"), mutate("/api/chapters"), mutate("/api/plan")]);
       setNext(stats?.subjects.find((s) => s.slug === subject)?.next ?? null);
     } catch (e) {
       setMarkError((e as Error).message);

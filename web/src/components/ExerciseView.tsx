@@ -64,7 +64,7 @@ function Workspace({ ex, apiKey }: { ex: ExerciseDetail; apiKey: string }) {
     setErr(undefined);
     try {
       setRes(await postJson<SubmitResponse>(`${apiKey}/submissions`, { code }));
-      await Promise.all([mutate(apiKey), mutate("/api/stats"), mutate("/api/chapters"), mutate(`/api/chapters/${ex.chapter}`)]);
+      await Promise.all([mutate(apiKey), mutate("/api/stats"), mutate("/api/chapters"), mutate(`/api/chapters/${ex.chapter}`), mutate("/api/plan")]);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

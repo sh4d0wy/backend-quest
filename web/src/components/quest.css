@@ -454,4 +454,87 @@
   font-size: 0.85rem;
   color: var(--ink-400);
 }
+
+/* 90-day plan faces (D32, D34): each face plays once when the calendar mounts; today's face and a hovered or
+   selected day keep moving, so 90 cells never all wiggle at once. */
+@keyframes mood-sad {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(2px) rotate(-9deg);
+  }
+  70% {
+    transform: translateY(3px) rotate(6deg);
+  }
+}
+@keyframes mood-smile {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-4px);
+  }
+  45% {
+    transform: scale(1.08, 0.92);
+  }
+}
+@keyframes mood-starry {
+  0% {
+    transform: scale(0.3) rotate(-25deg);
+  }
+  60% {
+    transform: scale(1.25) rotate(8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(90deg);
+  }
+}
+.mood {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.mood-sad {
+  transform-origin: 50% 15%;
+  animation: mood-sad 3.2s ease-in-out;
+  filter: saturate(0.6);
+}
+.mood-smile {
+  transform-origin: 50% 100%;
+  animation: mood-smile 1.8s ease-in-out;
+}
+.mood-starry {
+  position: relative;
+  animation: mood-starry 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.mood-starry::after {
+  content: "✦";
+  position: absolute;
+  top: -0.4em;
+  right: -0.5em;
+  font-size: 0.55em;
+  color: var(--gold);
+  text-shadow: 0 0 6px var(--gold);
+  animation: twinkle 1.8s ease-in-out 0.6s 2;
+}
+:is(.mood-live, .plan-day:hover > .mood, .plan-day[aria-pressed="true"] > .mood):is(.mood-sad, .mood-smile),
+:is(.mood-live, .plan-day:hover > .mood, .plan-day[aria-pressed="true"] > .mood).mood-starry::after {
+  animation-iteration-count: infinite;
+}
 }
