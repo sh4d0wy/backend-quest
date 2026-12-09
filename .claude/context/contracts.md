@@ -5,7 +5,7 @@ The source of truth for every interface between agents. Whoever owns the interfa
 ## REST API (owner: backend)
 Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
 
-**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `internal` (500).
+**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `leetcode_unavailable` (502, LeetCode's GraphQL failed, timed out, or answered in an unexpected shape; the message is stored as `lastError`), `internal` (500).
 
 | Method | Path | Request body | 200 response |
 |--------|------|--------------|--------------|
@@ -15,11 +15,20 @@ Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out,
 | GET | `/api/exercises/<slug>` | none | `ExerciseDetail`; 403 `locked` if its chapter is locked |
 | POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }`; 403 `locked` if its chapter is locked |
 | GET | `/api/stats` | none | `Stats` |
+| GET | `/api/categories/<slug>/problems` | none | `ProblemBook` (404 if the category is unknown; locked chapters are listed too) |
+| PUT | `/api/problems/<slug>/done` | `{ "done": boolean }` | `{ "done": boolean, "xpAwarded": number }`; idempotent; `done: false` removes the mark but keeps any XP; 404 unknown problem; 403 `locked` if its chapter is locked |
+| GET | `/api/leetcode` | none | `LeetCodeAccount` |
+| PUT | `/api/leetcode` | `{ "username": string \| null }` (`^[A-Za-z0-9_-]{1,40}$`; `null` unlinks) | `LeetCodeAccount` after saving; when a username is set it then syncs (a sync failure is recorded in `lastError`, the PUT still returns 200) |
+| POST | `/api/leetcode/sync` | none | `{ "matched": string[], "xpAwarded": number, "syncedAt": string }`; `matched` = problem slugs newly marked done; 400 `bad_request` if no username is linked; within 60 s of the last successful sync it returns `matched: []` without calling LeetCode; 502 `leetcode_unavailable` |
 
 ```ts
 // GET /api/chapters: every curriculum topic (written or not), grouped by category, both in course order.
-interface ChapterList { categories: CategoryWithChapters[] }
+interface ChapterList {
+  subjects: { slug: string; title: string; order: number }[];  // from content/subjects.json, in order
+  categories: CategoryWithChapters[];          // all subjects; order is within the subject, so group by `subject`
+}
 interface CategoryWithChapters {
+  subject: string;                             // subject slug ("backend" | "dsa")
   slug: string; title: string; order: number;
   topicCount: number; mustCount: number;      // curriculum totals, from categories.json
   chapters: ChapterSummary[];                  // sorted by order
@@ -33,15 +42,41 @@ interface ChapterSummary {
   xp: number;                                  // XP for marking it read
   read: boolean;
   exercises: { total: number; solved: number };
+  problems: { total: number; done: number };   // LeetCode problems of this chapter (DSA); 0/0 for Backend
+}
+
+// A LeetCode practice problem (DSA). Listed in content/problems.json.
+interface Problem {
+  slug: string;                                // the LeetCode titleSlug
+  title: string; difficulty: "easy" | "medium" | "hard";
+  url: string;                                 // https://leetcode.com/problems/<slug>/
+  neetcode150: boolean;
+  xp: number;                                  // easy 10, medium 20, hard 30; awarded on the first mark done
+  done: boolean;
+}
+
+// GET /api/categories/<slug>/problems: the category's "Problem book", every problem of its chapters.
+interface ProblemBook {
+  category: { slug: string; title: string; subject: string };
+  chapters: { slug: string; title: string; available: boolean; locked: boolean; problems: Problem[] }[];  // course order; chapters without problems omitted
+}
+
+// GET/PUT /api/leetcode
+interface LeetCodeAccount {
+  username: string | null;                     // null = not linked
+  syncedAt: string | null;                     // last successful sync
+  lastError: string | null;                    // last failed sync's message; cleared by a successful sync
 }
 
 // GET /api/chapters/<slug>
 interface ChapterDetail {
+  subject: string;
   slug: string; title: string; category: string; order: number; must: boolean;
   xp: number; summary: string; readingMinutes: number;
   markdown: string;                            // body after the frontmatter (starts at ## headings)
   readAt: string | null;                       // null = not read yet
   exercises: { slug: string; title: string; difficulty: "easy" | "medium" | "hard"; xp: number; solved: boolean }[];
+  problems: Problem[];                         // in order; [] for Backend chapters
 }
 
 // GET /api/exercises/<slug>. Hidden cases are never sent; solution.js is never sent (D12).
@@ -62,33 +97,43 @@ interface ExerciseDetail {
 
 // GET /api/stats
 interface Stats {
-  xp: number;                                  // total XP
-  streak: { current: number; longest: number; activeToday: boolean; today: string; timeZone: string };
-  categories: { slug: string; title: string; topicCount: number; read: number; percent: number }[];  // course order
-  must: { total: number; read: number; percent: number };  // all MUST topics in the curriculum
+  xp: number;                                  // total XP, all subjects
+  streak: { current: number; longest: number; activeToday: boolean; today: string; timeZone: string };  // global
+  subjects: {
+    slug: string; title: string;
+    topicCount: number; read: number; percent: number;
+    must: { total: number; read: number; percent: number };  // MUST topics of this subject
+    next: { slug: string; title: string; available: boolean } | null;  // this subject's frontier ("Continue learning"); available false = not written yet; null when every chapter of the subject is read
+  }[];                                         // subject order
+  categories: { subject: string; slug: string; title: string; topicCount: number; read: number; percent: number }[];  // subject order, then course order
   exercises: { solved: number; available: number };
-  next: { slug: string; title: string; available: boolean } | null;  // the frontier ("Continue learning"); available false = not written yet, the learner waits; null when every chapter is read
+  problems: { done: number; total: number; neetcode150: { done: number; total: number } };
 }
 ```
-- **Unlocking** (computed, not stored, D20): the sequence is ALL chapters (every curriculum topic, written or not) in course order = `categories.position`, then `chapters.position`; unwritten topics are not skipped. A chapter is unlocked iff it is read, or it is the first unread chapter in that order (the **frontier**). `locked = !unlocked`. So exactly one unread chapter is open; read chapters always stay open. If the frontier is unwritten (`available: false, locked: false`) the learner waits there and every later chapter stays locked. Completing = marking read; exercises are not required. Unwritten chapters still return 404 (checked before `locked`).
-- **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount`.
-- **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`. Each awarded once (D9).
-- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise). `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
+- **Unlocking** (computed, not stored, D20, per subject D26): each subject has its own sequence and its own frontier; progress in one subject never locks or unlocks the other. Within a subject the sequence is ALL its chapters (every curriculum topic, written or not) in course order = `categories.position`, then `chapters.position`; unwritten topics are not skipped. A chapter is unlocked iff it is read, or it is the first unread chapter in that order (the **frontier**). `locked = !unlocked`. So exactly one unread chapter is open; read chapters always stay open. If the frontier is unwritten (`available: false, locked: false`) the learner waits there and every later chapter stays locked. Completing = marking read; exercises are not required. Unwritten chapters still return 404 (checked before `locked`).
+- **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount` over the subject's categories. Problems do not affect unlocking or chapter `percent`.
+- **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`; first time a LeetCode problem is marked done (by hand or by sync) = its `xp`. Each awarded once (D9): unmarking keeps the XP, re-marking awards 0.
+- **LeetCode sync** (D29): fetches the linked user's recent accepted submissions (LeetCode's public GraphQL `recentAcSubmissionList`, at most ~20, no credentials) and marks every one whose `titleSlug` is a known problem as done, ignoring chapter locks. A problem unmarked by hand is marked again if it is still in that recent list.
+- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise, first mark of a problem). For a problem marked by sync, the day is the LeetCode submission's day, not the sync's. `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
 
 ## Database schema summary (owner: backend)
 Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Single learner, no users table. Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. User-state FKs are ON DELETE NO ACTION, so a re-seed can't silently delete progress.
 
-**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/categories.json`, the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
+**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/subjects.json`, `content/categories.json`, `content/problems.json` (fails unless exactly 150 entries have `neetcode150: true`), the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
 
 | Table | Key columns | Notes |
 |-------|-------------|-------|
-| `categories` | `slug` text PK, `title`, `position` (course order), `topic_count`, `must_count` | Synced from `content/categories.json`. |
+| `subjects` | `slug` text PK, `title`, `position` | Synced from `content/subjects.json`. |
+| `categories` | `slug` text PK, `subject` (= subjects.slug, no FK, default `backend`), `title`, `position` (course order within the subject), `topic_count`, `must_count` | Synced from `content/categories.json`. |
 | `chapters` | `id` serial PK, `slug` unique, `title`, `category` (= categories.slug, no FK), `is_must`, `position` (order within category), `available`, `xp`, `summary` (null), `reading_minutes` (null), `definition` (null), `created_at`, `updated_at` | One row per curriculum topic (D16). `available` = the chapter file exists; `summary`/`reading_minutes` are null until then, `xp` defaults to 20 MUST / 10 other. `definition` comes from `content/glossary.json` (any topic, written or not). The body stays in the file. |
 | `exercises` | `id` serial PK, `slug` unique, `chapter_id` -> chapters, `title`, `position` (index in the chapter's `exercises` list, 1000 if unlisted), `difficulty`, `xp`, `created_at`, `updated_at` | Synced from `content/exercises/<slug>/problem.md` (dirs without `problem.md` are skipped). |
 | `chapter_progress` | `chapter_id` PK -> chapters, `read_at` | One row per chapter marked read. |
 | `submissions` | `id` serial PK, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (the whole JudgeResult, null = pending), `created_at`, `judged_at` | Inserted before judging, updated with the verdict after. An exercise is solved iff it has a submission with verdict AC. |
+| `problems` | `id` serial PK, `slug` unique (LeetCode titleSlug), `chapter_id` -> chapters, `title`, `difficulty`, `position` (order within the chapter = file order), `neetcode150`, `xp`, `created_at`, `updated_at` | Synced from `content/problems.json`; `xp` from difficulty (10/20/30). |
+| `problem_progress` | `problem_id` PK -> problems, `done_at` | One row per problem currently marked done; unmarking deletes the row. |
+| `leetcode_account` | `id` PK (always 1), `username`, `synced_at`, `last_error` | Single learner's linked LeetCode username and sync status. No credentials. |
 | `activity_days` | `day` date PK, `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
-| `xp_events` | `id` serial PK, `amount`, `reason` (e.g. `chapter_read`, `exercise_solved`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `created_at` | Total XP = sum(amount). UNIQUE NULLS NOT DISTINCT (reason, chapter_id, exercise_id): each award happens at most once. |
+| `xp_events` | `id` serial PK, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount). UNIQUE NULLS NOT DISTINCT (reason, chapter_id, exercise_id, problem_id): each award happens at most once. |
 
 ## Exercise & test-case format (owner: judge; content writes files in this format)
 
@@ -171,7 +216,9 @@ Human-readable topic list: `.claude/context/curriculum.md` (all 128 topics, slug
 **Layout**
 ```
 content/
-  categories.json                              # the 10 categories, see below
+  subjects.json                                # the subjects (backend, dsa), see below
+  categories.json                              # every category of every subject, see below
+  problems.json                                # DSA LeetCode problems, see below
   glossary.json                                # one-line definition per topic slug, see below
   chapters/<category-slug>/<topic-slug>.md     # one file per chapter
   assets/<topic-slug>/<file>.(svg|png|webp)    # images, only when Mermaid can't express it
@@ -179,10 +226,16 @@ content/
 ```
 A chapter file exists only once it is written; topics without a file are "not yet available".
 
-**`content/categories.json`**: array, in course order.
+**`content/subjects.json`**: array, in display order.
 ```json
-[{ "slug": "backend-architecture", "title": "Backend Architecture", "order": 1, "topicCount": 12, "mustCount": 4 }]
+[{ "slug": "backend", "title": "Backend", "order": 1 }, { "slug": "dsa", "title": "DSA", "order": 2 }]
 ```
+
+**`content/categories.json`**: array, grouped by subject, each subject in course order. `order` restarts at 1 in each subject; `subject` must be a slug from `subjects.json`.
+```json
+[{ "subject": "backend", "slug": "backend-architecture", "title": "Backend Architecture", "order": 1, "topicCount": 12, "mustCount": 4 }]
+```
+The curriculum topic tables for every subject live in `.claude/context/curriculum.md` (DSA under a `# DSA` part, same table shape). Category and topic slugs are unique across all subjects.
 `topicCount`/`mustCount` are the totals from the curriculum (including unwritten chapters), so "% done per category" can use them as the denominator.
 
 **`content/glossary.json`**: an object mapping topic slug to a one-line definition, in course order.
@@ -190,6 +243,15 @@ A chapter file exists only once it is written; topics without a file are "not ye
 { "saga-pattern": "A sequence of local transactions across services, where each step has a compensating action that undoes it if a later step fails." }
 ```
 Plain text (no Markdown), one sentence, at most 200 characters, says what the term *is* (not "In this chapter..."). Every curriculum topic should have an entry; the seed fails on a key that is not a curriculum slug, on an empty or over-long value, and warns (does not fail) on a missing topic. The reader shows it in a side panel when a `/chapters/<slug>` link is clicked, and on the `/glossary` page.
+
+**`content/problems.json`**: array of DSA LeetCode problems, in course order (a problem's position in its chapter = its order in this file).
+```json
+[{ "slug": "two-sum", "title": "Two Sum", "difficulty": "easy", "chapter": "hash-maps", "neetcode150": true }]
+```
+- `slug`: the exact LeetCode titleSlug (the URL is `https://leetcode.com/problems/<slug>/`; LeetCode sync matches on it), unique.
+- `chapter`: a topic slug of a `dsa` category in the curriculum (written or not). Each problem belongs to exactly one chapter, the one that teaches its pattern.
+- `difficulty`: LeetCode's `easy` | `medium` | `hard`. XP is derived (10/20/30), not written here.
+- `neetcode150`: true for the NeetCode 150 list; exactly 150 entries are true (the seed checks). The others are extra entry-level classics.
 
 **Chapter file**: UTF-8 Markdown with YAML frontmatter between `---` lines. All fields required unless marked optional.
 
@@ -221,6 +283,7 @@ exercises: []   # e.g. [idempotency-key-store] once that exercise exists
 ```
 
 **Body**: CommonMark + GitHub-flavored Markdown (tables, task lists, strikethrough). No raw HTML. The frontmatter `title` is the page title, so the body starts at `##` (H2) headings. Standard sections, in this order (extra H2/H3 sections allowed in between): `## TL;DR`, the core explanation, `## Real-world examples`, `## Trade-offs`, `## Common pitfalls`, `## Interview questions`, `## Further reading`.
+- **DSA chapters** (D28): `exercises: []` (no judged exercises), and these standard sections instead: `## TL;DR`, the core explanation (diagrams plus a JavaScript template of the technique), `## Complexity`, `## Recognizing the pattern`, `## Common pitfalls`, `## Interview talking points` (how to explain the approach and its trade-offs out loud, as bullets, not Q&A), `## Further reading`. Do not list the practice problems in the body: the reader renders them from `problems.json` after the text. Scope is entry-level interview readiness, not competitive programming.
 - **Diagrams**: fenced code blocks with language `mermaid`; the reader renders them client-side with Mermaid. Every diagram is followed by a one-line plain-text caption in italics (`*Figure: ...*`) so it still reads if rendering fails.
 - **Code**: fenced blocks with a language tag (`js`, `ts`, `sql`, `http`, `bash`, `json`, `yaml`).
 - **Images**: `![alt text](/content-assets/<topic-slug>/<file>.svg)`. The web app serves `content/assets/**` at `/content-assets/**`. Alt text is required.

@@ -1,6 +1,6 @@
 # Progress
 
-Active plan: `.claude/plans/0001-bootstrap-mvp.md`.
+Active plan: `.claude/plans/0003-subjects-dsa.md` (earlier: 0001, 0002).
 Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] in progress`, `- [x] done: one-line summary`.
 
 ## Requests
@@ -12,8 +12,10 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
 - [x] done: Phase 3 E2E in Chrome (2026-12-07): dashboard, curriculum, idempotency chapter (3 Mermaid diagrams), mark read +20 XP, starter WA 1/20, reference AC 20/20 +50 XP, streak 1, no console errors. Learner tables reset afterwards.
 - [x] done: Public open-source self-host release (plan 0002, D24): Dockerfile + compose web/sandbox-image services (localhost-only ports, Docker socket, content mount), MIT/CC BY 4.0 licenses, GitHub Actions CI, README quick start + security section
+- [x] done: plan 0003, contracts (subjects, problems, problem book, LeetCode sync, per-subject stats/unlock), D26–D29
 
 ## backend
+- [ ] B1 (plan 0003): subjects + `categories.subject`, problems/problem_progress/leetcode_account tables, `xp_events.problem_id` (migration 0003), seed subjects.json/problems.json (`parseProblems` + test), per-subject unlock, endpoints per contracts.md (chapters/stats changes, problem book, PUT problem done, LeetCode GET/PUT/sync with `parseRecentAc` + test)
 - [x] done: Glossary: nullable `chapters.definition` (migration `0002_chapter_definition`), seed loads `content/glossary.json` via `parseGlossary` in `web/src/server/glossary.ts` (missing file = `{}`, fails on unknown slug / empty / >200 chars, warns on missing topics; node:test added), `GET /api/chapters` returns `definition` (128/128 seeded)
 - [x] done: Scaffold Next.js 16 app in `web/` (TS, App Router, src/, ESLint, Tailwind) with Drizzle + postgres driver, db:generate/migrate/seed scripts reading the root `.env`
 - [x] done: Drizzle schema (chapters, exercises, chapter_progress, submissions, activity_days, xp_events) + migration 0000_init; summary in contracts.md
@@ -22,6 +24,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Sequential chapter unlocking (D20): whole-course frontier (unwritten topics block), computed `locked` on GET /api/chapters, 403 `locked` on chapter detail/read and exercise detail/submit (checked before the submission is stored or judged), `next` (frontier, with `available`) on GET /api/stats; pure `unlockedChapterIds` + node:test
 
 ## frontend
+- [ ] F1 (plan 0003): subject tabs on the skill map, per-subject dashboard blocks, chapter "Practice problems" list with done checkbox, Problem book page `/problems/<category-slug>` (+ skill-map node), LeetCode panel (link username, sync on load/button, toast), types in api.ts
 - [x] done: Glossary: plain left click on a `/chapters/<slug>` link in chapter/problem Markdown opens a right-side codex drawer (title, zone, MUST, definition with summary fallback, read/up next/locked/coming soon, "Read chapter →" only when open), real `<a href>` kept; `/glossary` A–Z page with title/definition filter and status chips; "Glossary" nav link
 - [x] done: UI against REST contract: XP/streak header, dashboard at `/dashboard` (XP, streaks, MUST + per-category %), curriculum `/chapters` (MUST badges, unavailable greyed), chapter reader `/chapters/<slug>` (GFM, no raw HTML, client Mermaid, mark read, `/content-assets/**` route), exercise `/exercises/<slug>` (Monaco, submit, LeetCode-style verdict panel)
 - [x] done: Sequential unlocking UI: `locked`/`next` types, curriculum lock rows (dashed, not clickable) + "Up next" badge from `stats.next`, "Next chapter →" after mark read, dashboard "Continue learning" to `stats.next` (disabled + note when null), friendly 403 `locked` LoadError with curriculum link
@@ -34,6 +37,8 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: (backend request) runSubmission now throws when the sandbox never started (daemon unreachable, image missing), detected by a harness `started` line instead of exit code 125; test with a bogus DOCKER_HOST
 
 ## content
+- [ ] C1 (plan 0003): subjects.json, `subject` on categories.json + DSA categories, DSA topic tables in curriculum.md, problems.json (all NeetCode 150 cross-checked + extras), DSA glossary entries
+- [ ] C2 (plan 0003): write every DSA chapter (parallel batches by category, course order)
 - [x] Glossary: `content/glossary.json`, one-line definition for all 128 curriculum topics (done: 128 entries in course order, validated against curriculum slugs, all <=200 chars, plain text)
 - [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
 - [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
