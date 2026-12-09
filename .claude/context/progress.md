@@ -1,6 +1,6 @@
 # Progress
 
-Active plan: `.claude/plans/0003-subjects-dsa.md` (earlier: 0001, 0002).
+Active plan: `.claude/plans/0004-ninety-day-plan.md` (earlier: 0001, 0002, 0003).
 Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] in progress`, `- [x] done: one-line summary`.
 
 ## Requests
@@ -15,7 +15,10 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: plan 0003, contracts (subjects, problems, problem book, LeetCode sync, per-subject stats/unlock), D26–D29
 
 - [x] done: Plan 0003 E2E in Chrome (2026-12-09): DSA tab + problem book node, chapter Practice problems (LeetCode links new tab, noopener), tick +10 XP / untick keeps XP / re-tick +0, mark read unlocks next DSA chapter while Backend frontier stays, problem book locks, PUT on locked problem 403, dashboard per-subject blocks, 50/50 DSA chapters render with no failed diagrams, no console errors; docker image rebuilt; learner tables reset. Live LeetCode sync not yet verified (needs user's username + OK)
+- [x] done: plan 0004, contracts (`/api/plan`, `study_plan`), D32
+
 ## backend
+- [ ] B2 (plan 0004): migration `0004_study_plan`, pure `server/plan.ts` + `plan.test.ts`, `GET`/`PUT /api/plan` per contracts.md
 - [x] done: B1 (plan 0003): migration `0003_subjects_problems` (subjects, `categories.subject`, problems, problem_progress, leetcode_account, `xp_events.problem_id` + widened UNIQUE; additive, progress survives), seed reads subjects.json (missing = backend only) and problems.json via `parseProblems` (dup/bad slug, non-DSA chapter, difficulty, NC150 = 150), per-subject unlock frontier, chapters/detail/stats per new contract, problem book, PUT problem done (403 locked, XP once), LeetCode GET/PUT/sync (`parseRecentAc`, 60 s skip, 502 `leetcode_unavailable` + lastError); 32 node:tests
 - [x] done: Glossary: nullable `chapters.definition` (migration `0002_chapter_definition`), seed loads `content/glossary.json` via `parseGlossary` in `web/src/server/glossary.ts` (missing file = `{}`, fails on unknown slug / empty / >200 chars, warns on missing topics; node:test added), `GET /api/chapters` returns `definition` (128/128 seeded)
 - [x] done: Scaffold Next.js 16 app in `web/` (TS, App Router, src/, ESLint, Tailwind) with Drizzle + postgres driver, db:generate/migrate/seed scripts reading the root `.env`
@@ -25,6 +28,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Sequential chapter unlocking (D20): whole-course frontier (unwritten topics block), computed `locked` on GET /api/chapters, 403 `locked` on chapter detail/read and exercise detail/submit (checked before the submission is stored or judged), `next` (frontier, with `available`) on GET /api/stats; pure `unlockedChapterIds` + node:test
 
 ## frontend
+- [ ] F2 (plan 0004): `PlanCalendar` on the dashboard (start/restart, month grid with animated mood emoji, day checklist), `/api/plan` revalidation
 - [x] done: F1 (plan 0003): Backend | DSA tabs on the skill map (`/chapters?subject=dsa`, per-subject "Up next"), DSA problem marker per chapter + "Problem book · done/total" node per DSA zone, `/problems/<category-slug>` page (grouped by chapter, locked rows disabled with hint), chapter "Practice problems" (external LeetCode links, NC150, optimistic done checkbox), dashboard per-subject blocks (ring, MUST, Continue learning, DSA problems/NC150 + LeetCode panel), shared auto-sync hook + toast; all `stats.next`/`stats.must` consumers moved to `stats.subjects[]`
 - [x] done: Glossary: plain left click on a `/chapters/<slug>` link in chapter/problem Markdown opens a right-side codex drawer (title, zone, MUST, definition with summary fallback, read/up next/locked/coming soon, "Read chapter →" only when open), real `<a href>` kept; `/glossary` A–Z page with title/definition filter and status chips; "Glossary" nav link
 - [x] done: UI against REST contract: XP/streak header, dashboard at `/dashboard` (XP, streaks, MUST + per-category %), curriculum `/chapters` (MUST badges, unavailable greyed), chapter reader `/chapters/<slug>` (GFM, no raw HTML, client Mermaid, mark read, `/content-assets/**` route), exercise `/exercises/<slug>` (Monaco, submit, LeetCode-style verdict panel)

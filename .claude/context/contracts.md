@@ -20,6 +20,8 @@ Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out,
 | GET | `/api/leetcode` | none | `LeetCodeAccount` |
 | PUT | `/api/leetcode` | `{ "username": string \| null }` (`^[A-Za-z0-9_-]{1,40}$`; `null` unlinks) | `LeetCodeAccount` after saving; when a username is set it then syncs (a sync failure is recorded in `lastError`, the PUT still returns 200) |
 | POST | `/api/leetcode/sync` | none | `{ "matched": string[], "xpAwarded": number, "syncedAt": string }`; `matched` = problem slugs newly marked done; 400 `bad_request` if no username is linked; within 60 s of the last successful sync it returns `matched: []` without calling LeetCode; 502 `leetcode_unavailable` |
+| GET | `/api/plan` | none | `{ plan: Plan \| null }` (`null` before the plan is started) |
+| PUT | `/api/plan` | none | `{ plan: Plan }`; starts the 90-day plan, or restarts it, with day 1 = today (D15 zone); progress is kept |
 
 ```ts
 // GET /api/chapters: every curriculum topic (written or not), grouped by category, both in course order.
@@ -95,6 +97,27 @@ interface ExerciseDetail {
 // POST /api/exercises/<slug>/submissions: JudgeResult is the judge's type, unchanged (see "Judge interface").
 // A learner-caused failure (WA, CE, ...) is still 200. xpAwarded > 0 only on the first AC.
 
+// GET/PUT /api/plan: the 90-day study plan (D32). Computed per request from the course order; only the start day is stored.
+interface Plan {
+  startDay: string; endDay: string; today: string;   // YYYY-MM-DD, D15 zone; endDay = startDay + 89 days
+  dayNumber: number;                                  // today's day: 1..90; > 90 after the plan ended
+  days: PlanDay[];                                    // exactly 90, day 1 first
+}
+interface PlanDay {
+  n: number; date: string;                            // 1..90, YYYY-MM-DD
+  done: number; total: number;                        // done = items finished on or before `date` (frozen at the day's end); total = items.length
+  mood: "sad" | "smile" | "starry" | null;            // null for days after today; else done/total < 50% sad, < 100% smile, 100% starry
+  items: PlanItem[];                                  // backend items, then dsa items, course order
+}
+interface PlanItem {
+  kind: "chapter" | "exercise" | "problem"; subject: string;
+  slug: string; title: string;
+  href: string;                                       // /chapters/<slug>, /exercises/<slug>, or the LeetCode problem URL
+  available: boolean;                                 // false = chapter (or an exercise/problem's chapter) not written yet
+  locked: boolean;                                    // its chapter is locked (D20)
+  done: boolean;                                      // done now: read / solved (AC) / marked done
+}
+
 // GET /api/stats
 interface Stats {
   xp: number;                                  // total XP, all subjects
@@ -114,6 +137,7 @@ interface Stats {
 - **Done** = a chapter marked read; `percent = round(100 * read / topicCount)` (unwritten topics count as not done). MUST `total` = sum of `mustCount` over the subject's categories. Problems do not affect unlocking or chapter `percent`.
 - **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`; first time a LeetCode problem is marked done (by hand or by sync) = its `xp`. Each awarded once (D9): unmarking keeps the XP, re-marking awards 0.
 - **LeetCode sync** (D29): fetches the linked user's recent accepted submissions (LeetCode's public GraphQL `recentAcSubmissionList`, at most ~20, no credentials) and marks every one whose `titleSlug` is a known problem as done, ignoring chapter locks. A problem unmarked by hand is marked again if it is still in that recent list.
+- **90-day plan** (D32): per subject the units in course order are, for Backend, every chapter (written or not; its exercises are listed on the chapter's day) and, for DSA, each chapter followed by its problems (problem `position` order). Unit `i` (0-based) of `n` goes to day `floor(i * 90 / n) + 1`. An item's done time is `chapter_progress.read_at`, the first AC `submissions.created_at`, or `problem_progress.done_at`; it counts toward day D when `dayOf(doneAt) <= D`.
 - **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise, first mark of a problem). For a problem marked by sync, the day is the LeetCode submission's day, not the sync's. `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
 
 ## Database schema summary (owner: backend)
@@ -132,6 +156,7 @@ Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migr
 | `problems` | `id` serial PK, `slug` unique (LeetCode titleSlug), `chapter_id` -> chapters, `title`, `difficulty`, `position` (order within the chapter = file order), `neetcode150`, `xp`, `created_at`, `updated_at` | Synced from `content/problems.json`; `xp` from difficulty (10/20/30). |
 | `problem_progress` | `problem_id` PK -> problems, `done_at` | One row per problem currently marked done; unmarking deletes the row. |
 | `leetcode_account` | `id` PK (always 1), `username`, `synced_at`, `last_error` | Single learner's linked LeetCode username and sync status. No credentials. |
+| `study_plan` | `id` PK (always 1), `start_day` date | The 90-day plan's day 1 (D32); no row = not started. |
 | `activity_days` | `day` date PK, `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
 | `xp_events` | `id` serial PK, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount). UNIQUE NULLS NOT DISTINCT (reason, chapter_id, exercise_id, problem_id): each award happens at most once. |
 
