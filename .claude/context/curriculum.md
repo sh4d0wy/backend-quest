@@ -206,3 +206,176 @@ The screenshot groups these as "Start here" (01-02) and "Top 10 designs to pract
 ## Cross-check against the "Asked in interviews = ★ MUST" summary
 
 The summary card says "66 of 128 topics · do these first" and shows only its first 12 rows: API Gateway, Service Discovery, SQL vs NoSQL, Sharding & Partitioning, Optimistic vs Pessimistic Locking, N+1 Query Problem, Idempotency, Rate Limiting, Consistent Hashing, CAP Theorem, Kafka vs RabbitMQ vs SQS, SQL Injection. All 12 are ★ above, and the per-category badges (4+10+11+5+9+8+8+4+5+2) add up to 66.
+
+
+# DSA
+
+Owner: content. Entry-level, interview-ready DSA course following the NeetCode roadmap order. No judged exercises: each chapter is theory, and practice is the LeetCode problems in `content/problems.json`. ★ MUST = core patterns asked in entry-level interviews.
+
+| # | Category | Category slug | Topics | ★ MUST |
+|---|----------|---------------|--------|--------|
+| 01 | DSA Foundations | dsa-foundations | 4 | 3 |
+| 02 | Arrays & Hashing | dsa-arrays-hashing | 4 | 3 |
+| 03 | Two Pointers | dsa-two-pointers | 2 | 2 |
+| 04 | Sliding Window | dsa-sliding-window | 2 | 2 |
+| 05 | Stack | dsa-stack | 2 | 2 |
+| 06 | Binary Search | dsa-binary-search | 3 | 2 |
+| 07 | Linked List | dsa-linked-list | 3 | 2 |
+| 08 | Trees | dsa-trees | 4 | 3 |
+| 09 | Tries | dsa-tries | 2 | 1 |
+| 10 | Heap / Priority Queue | dsa-heap-priority-queue | 2 | 1 |
+| 11 | Backtracking | dsa-backtracking | 2 | 1 |
+| 12 | Graphs | dsa-graphs | 3 | 3 |
+| 13 | Advanced Graphs | dsa-advanced-graphs | 3 | 1 |
+| 14 | 1-D Dynamic Programming | dsa-1d-dp | 3 | 2 |
+| 15 | 2-D Dynamic Programming | dsa-2d-dp | 3 | 2 |
+| 16 | Greedy | dsa-greedy | 2 | 1 |
+| 17 | Intervals | dsa-intervals | 2 | 1 |
+| 18 | Math & Geometry | dsa-math-geometry | 2 | 1 |
+| 19 | Bit Manipulation | dsa-bit-manipulation | 2 | 0 |
+| | **Total** | | **50** | **33** |
+
+## 01 DSA Foundations (`dsa-foundations`, 4 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Big-O & Complexity Analysis | big-o-complexity |
+| 02 | ★ | Arrays & Strings Essentials | arrays-and-strings |
+| 03 | ★ | Recursion Basics | recursion-basics |
+| 04 |  | Sorting Basics | sorting-basics |
+
+## 02 Arrays & Hashing (`dsa-arrays-hashing`, 4 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Hash Maps & Sets | hash-maps-and-sets |
+| 02 | ★ | Frequency Counting & Bucket Sort | frequency-counting-bucket-sort |
+| 03 | ★ | Prefix Sums & Products | prefix-sums-and-products |
+| 04 |  | String Encoding & Parsing | string-encoding-parsing |
+
+## 03 Two Pointers (`dsa-two-pointers`, 2 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Two Pointers: Opposite Ends | two-pointers-opposite-ends |
+| 02 | ★ | Two Pointers: 3Sum & K-Sum | two-pointers-k-sum |
+
+## 04 Sliding Window (`dsa-sliding-window`, 2 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Fixed-Size Sliding Window | fixed-size-sliding-window |
+| 02 | ★ | Variable-Size Sliding Window | variable-size-sliding-window |
+
+## 05 Stack (`dsa-stack`, 2 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Stack Basics | stack-basics |
+| 02 | ★ | Monotonic Stack | monotonic-stack |
+
+## 06 Binary Search (`dsa-binary-search`, 3 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Binary Search: The Classic | binary-search-classic |
+| 02 | ★ | Binary Search on Rotated Arrays | rotated-sorted-array-search |
+| 03 |  | Binary Search on the Answer | binary-search-on-answer |
+
+## 07 Linked List (`dsa-linked-list`, 3 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Linked List Basics & Reversal | linked-list-basics-reversal |
+| 02 | ★ | Fast & Slow Pointers | fast-slow-pointers |
+| 03 |  | Linked List Merging & LRU Cache Design | linked-list-merge-and-lru |
+
+## 08 Trees (`dsa-trees`, 4 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Tree DFS & Traversals | tree-dfs-traversals |
+| 02 | ★ | Tree BFS & Level Order | tree-bfs-level-order |
+| 03 | ★ | Binary Search Trees | binary-search-tree |
+| 04 |  | Tree Construction & Path Problems | tree-construction-and-paths |
+
+## 09 Tries (`dsa-tries`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Trie (Prefix Tree) Basics | trie-basics |
+| 02 |  | Trie: Wildcards & Grid Word Search | trie-wildcard-and-grid-search |
+
+## 10 Heap / Priority Queue (`dsa-heap-priority-queue`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Heap Basics & Top-K | heap-basics-top-k |
+| 02 |  | Two Heaps & Scheduling | two-heaps-scheduling |
+
+## 11 Backtracking (`dsa-backtracking`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Subsets, Combinations & Permutations | subsets-combinations-permutations |
+| 02 |  | Backtracking: Grid & Constraint Search | grid-and-constraint-search |
+
+## 12 Graphs (`dsa-graphs`, 3 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Graph Representation & Grid BFS/DFS | graph-representation-grid-traversal |
+| 02 | ★ | Topological Sort | topological-sort |
+| 03 | ★ | Union-Find (Disjoint Set) | union-find |
+
+## 13 Advanced Graphs (`dsa-advanced-graphs`, 3 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Dijkstra's Shortest Path | dijkstra-shortest-path |
+| 02 |  | Minimum Spanning Tree | minimum-spanning-tree |
+| 03 |  | Bellman-Ford & Euler Paths | bellman-ford-and-euler-paths |
+
+## 14 1-D Dynamic Programming (`dsa-1d-dp`, 3 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | DP: Memoization vs Tabulation | dp-memoization-vs-tabulation |
+| 02 | ★ | 1-D DP Patterns | dp-one-dimensional-patterns |
+| 03 |  | DP: Sequences, Strings & Partitions | dp-sequence-and-partition |
+
+## 15 2-D Dynamic Programming (`dsa-2d-dp`, 3 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Grid DP | grid-dp |
+| 02 | ★ | String DP: LCS & Edit Distance | string-dp-lcs-edit-distance |
+| 03 |  | Knapsack & State-Machine DP | dp-knapsack-and-state-machines |
+
+## 16 Greedy (`dsa-greedy`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Greedy: Local Choice & Exchange Argument | greedy-choice-and-exchange |
+| 02 |  | Greedy: Jumps & Partitions | greedy-jump-and-partition |
+
+## 17 Intervals (`dsa-intervals`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Merge Intervals Pattern | merge-intervals-pattern |
+| 02 |  | Interval Scheduling & Sweep Line | interval-scheduling-sweep |
+
+## 18 Math & Geometry (`dsa-math-geometry`, 2 topics, 1 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 |  | Math & Number Tricks | math-number-tricks |
+| 02 | ★ | Matrix Manipulation | matrix-manipulation |
+
+## 19 Bit Manipulation (`dsa-bit-manipulation`, 2 topics, 0 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 |  | Bitwise Operators & XOR Tricks | bitwise-operators-and-xor |
+| 02 |  | Bit Counting & Masks | bit-counting-and-masks |
