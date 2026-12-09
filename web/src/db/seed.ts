@@ -1,6 +1,6 @@
 // Syncs content metadata into the DB, upserting by slug. Re-runnable. Never deletes a row that has learner state (D9):
 // stale rows without it are deleted, stale rows with it stay (chapters become unavailable).
-// Sources: content/categories.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
+// Sources: content/subjects.json, content/categories.json, content/problems.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
 // chapter frontmatter (wins over curriculum.md), content/glossary.json, exercise problem.md frontmatter + tests.json.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,8 +8,9 @@ import { and, eq, exists, inArray, not, notInArray, sql } from "drizzle-orm";
 import { loadExercise } from "judge";
 import { CONTENT_DIR, REPO_ROOT, SLUG, chapterFile, exerciseDir, readIfExists, splitFrontmatter } from "../server/content";
 import { parseGlossary } from "../server/glossary";
+import { NEETCODE_150, parseProblems } from "../server/problems";
 import { db } from "./index";
-import { categories, chapterProgress, chapters, exercises, submissions, xpEvents } from "./schema";
+import { categories, chapterProgress, chapters, exercises, problemProgress, problems, subjects, submissions, xpEvents } from "./schema";
 
 type Topic = { slug: string; title: string; category: string; order: number; must: boolean };
 
@@ -19,13 +20,27 @@ function check(ok: unknown, where: string, msg: string): asserts ok {
 const isInt = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
 const isStr = (v: unknown) => typeof v === "string" && v.length > 0;
 
-async function readCategories() {
+// Missing file = Backend only (the course before subjects existed).
+async function readSubjects() {
+  const file = join(CONTENT_DIR, "subjects.json");
+  const text = await readIfExists(file);
+  const list = (text === null ? [{ slug: "backend", title: "Backend", order: 1 }] : JSON.parse(text)) as { slug: string; title: string; order: number }[];
+  check(Array.isArray(list), file, "must be an array");
+  for (const s of list) check(SLUG.test(s.slug) && isStr(s.title) && isInt(s.order), file, `bad entry ${JSON.stringify(s)}`);
+  check(new Set(list.map((s) => s.slug)).size === list.length, file, "duplicate slug");
+  return list;
+}
+
+async function readCategories(subjectSlugs: Set<string>) {
   const file = join(CONTENT_DIR, "categories.json");
-  const list = JSON.parse(await readFile(file, "utf8")) as { slug: string; title: string; order: number; topicCount: number; mustCount: number }[];
+  const list = JSON.parse(await readFile(file, "utf8")) as { subject: string; slug: string; title: string; order: number; topicCount: number; mustCount: number }[];
   check(Array.isArray(list), file, "must be an array");
   for (const c of list) {
+    c.subject ??= "backend";
     check(SLUG.test(c.slug) && isStr(c.title) && isInt(c.order) && isInt(c.topicCount) && isInt(c.mustCount), file, `bad entry ${JSON.stringify(c)}`);
+    check(subjectSlugs.has(c.subject), file, `${c.slug}: subject "${c.subject}" is not in subjects.json`);
   }
+  check(new Set(list.map((c) => c.slug)).size === list.length, file, "duplicate slug");
   return list;
 }
 
@@ -36,7 +51,7 @@ async function readCurriculum(): Promise<Topic[]> {
   for (const line of (await readFile(join(REPO_ROOT, ".claude/context/curriculum.md"), "utf8")).split("\n")) {
     const h = /^## \d+ .*\(`([a-z0-9-]+)`/.exec(line);
     if (h) category = h[1];
-    else if (line.startsWith("## ")) category = "";
+    else if (/^#{1,2} /.test(line)) category = ""; // any other H1/H2 (e.g. `# DSA`) ends the table
     const cells = line.split("|").slice(1, -1).map((c) => c.trim());
     if (!category || cells.length < 4 || !/^\d+$/.test(cells[0])) continue;
     const slug = cells[cells.length - 1];
@@ -85,11 +100,14 @@ async function readExerciseDirs(chapterSlugs: Set<string>) {
 }
 
 async function main() {
-  const cats = await readCategories();
+  const subs = await readSubjects();
+  const cats = await readCategories(new Set(subs.map((s) => s.slug)));
   const catSlugs = new Set(cats.map((c) => c.slug));
   const topics = await readCurriculum();
   const files = await readChapterFiles(catSlugs);
   const exs = await readExerciseDirs(new Set(files.keys()));
+  const dsaCats = new Set(cats.filter((c) => c.subject === "dsa").map((c) => c.slug));
+  const probs = parseProblems(await readIfExists(join(CONTENT_DIR, "problems.json")), topics.filter((t) => dsaCats.has(t.category)).map((t) => t.slug));
   const glossary = parseGlossary(await readIfExists(join(CONTENT_DIR, "glossary.json")), topics.map((t) => t.slug));
 
   // Self-check: curriculum.md and categories.json must agree, so "% done" denominators match the listed topics.
@@ -105,8 +123,10 @@ async function main() {
   const chapterRows = [...bySlug.values()];
 
   await db.transaction(async (tx) => {
-    await tx.insert(categories).values(cats.map((c) => ({ slug: c.slug, title: c.title, position: c.order, topicCount: c.topicCount, mustCount: c.mustCount })))
-      .onConflictDoUpdate({ target: categories.slug, set: { title: sql`excluded.title`, position: sql`excluded.position`, topicCount: sql`excluded.topic_count`, mustCount: sql`excluded.must_count` } });
+    await tx.insert(subjects).values(subs.map((s) => ({ slug: s.slug, title: s.title, position: s.order })))
+      .onConflictDoUpdate({ target: subjects.slug, set: { title: sql`excluded.title`, position: sql`excluded.position` } });
+    await tx.insert(categories).values(cats.map((c) => ({ subject: c.subject, slug: c.slug, title: c.title, position: c.order, topicCount: c.topicCount, mustCount: c.mustCount })))
+      .onConflictDoUpdate({ target: categories.slug, set: { subject: sql`excluded.subject`, title: sql`excluded.title`, position: sql`excluded.position`, topicCount: sql`excluded.topic_count`, mustCount: sql`excluded.must_count` } });
 
     const ids = new Map(
       (await tx.insert(chapters)
@@ -127,7 +147,18 @@ async function main() {
         .onConflictDoUpdate({ target: exercises.slug, set: { chapterId: sql`excluded.chapter_id`, title: sql`excluded.title`, position: sql`excluded.position`, difficulty: sql`excluded.difficulty`, xp: sql`excluded.xp`, updatedAt: sql`now()` } });
     }
 
+    if (probs.length) {
+      await tx.insert(problems)
+        .values(probs.map((p) => ({ slug: p.slug, chapterId: ids.get(p.chapter)!, title: p.title, difficulty: p.difficulty, position: p.position, neetcode150: p.neetcode150, xp: p.xp })))
+        .onConflictDoUpdate({ target: problems.slug, set: { chapterId: sql`excluded.chapter_id`, title: sql`excluded.title`, difficulty: sql`excluded.difficulty`, position: sql`excluded.position`, neetcode150: sql`excluded.neetcode150`, xp: sql`excluded.xp`, updatedAt: sql`now()` } });
+    }
+
     // Stale rows: delete only those without learner state; the FKs (NO ACTION) back this up.
+    const pSlugs = probs.map((p) => p.slug);
+    const deletedP = await tx.delete(problems).where(and(pSlugs.length ? notInArray(problems.slug, pSlugs) : sql`true`,
+      not(exists(tx.select().from(problemProgress).where(eq(problemProgress.problemId, problems.id)))),
+      not(exists(tx.select().from(xpEvents).where(eq(xpEvents.problemId, problems.id)))),
+    )).returning({ slug: problems.slug });
     const exSlugs = exs.map((e) => e.slug);
     const staleEx = exSlugs.length ? notInArray(exercises.slug, exSlugs) : sql`true`;
     const deletedEx = await tx.delete(exercises).where(and(staleEx,
@@ -139,12 +170,14 @@ async function main() {
       not(exists(tx.select().from(chapterProgress).where(eq(chapterProgress.chapterId, chapters.id)))),
       not(exists(tx.select().from(xpEvents).where(eq(xpEvents.chapterId, chapters.id)))),
       not(exists(tx.select().from(exercises).where(eq(exercises.chapterId, chapters.id)))),
+      not(exists(tx.select().from(problems).where(eq(problems.chapterId, chapters.id)))),
     )).returning({ slug: chapters.slug });
     const kept = await tx.update(chapters).set({ available: false }).where(stale).returning({ slug: chapters.slug });
     await tx.delete(categories).where(not(inArray(categories.slug, [...catSlugs]))); // nothing references categories
+    await tx.delete(subjects).where(not(inArray(subjects.slug, subs.map((s) => s.slug)))); // every category's subject is in the file
 
-    console.log(`db:seed: ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises`);
-    if (deletedEx.length || deletedCh.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedCh].map((r) => r.slug).join(", ")}`);
+    console.log(`db:seed: ${subs.length} subjects, ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises, ${probs.length} problems (${probs.length ? NEETCODE_150 : 0} NeetCode 150)`);
+    if (deletedEx.length || deletedCh.length || deletedP.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedP, ...deletedCh].map((r) => r.slug).join(", ")}`);
     if (glossary.missing.length) console.warn(`db:seed: ${glossary.missing.length} topics have no glossary definition: ${glossary.missing.join(", ")}`);
     if (kept.length) console.warn(`db:seed: kept stale chapters with progress (now unavailable): ${kept.map((r) => r.slug).join(", ")}`);
   });

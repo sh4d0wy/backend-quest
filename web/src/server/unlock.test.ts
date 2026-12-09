@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { unlockedChapterIds, type CourseRow } from "./unlock";
 
-const row = (id: number, read = false): CourseRow => ({ id, read });
+const row = (id: number, read = false, subject = "backend"): CourseRow => ({ id, read, subject });
 const ids = (rows: CourseRow[]) => [...unlockedChapterIds(rows)].sort((a, b) => a - b);
 
 test("fresh learner: only the first chapter in course order is unlocked", () => {
@@ -30,4 +30,12 @@ test("reading every chapter unlocks all of them", () => {
 
 test("empty course", () => {
   assert.deepEqual(ids([]), []);
+});
+
+test("each subject has its own frontier: DSA's first chapter is open while Backend is unfinished", () => {
+  const dsa = (id: number, read = false) => row(id, read, "dsa");
+  assert.deepEqual(ids([row(1), row(2), dsa(10), dsa(11)]), [1, 10]);
+  // Progress in one subject never moves the other's frontier.
+  assert.deepEqual(ids([row(1), row(2), dsa(10, true), dsa(11, true), dsa(12)]), [1, 10, 11, 12]);
+  assert.deepEqual(ids([row(1, true), row(2, true), dsa(10), dsa(11)]), [1, 2, 10]);
 });

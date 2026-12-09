@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { SLUG } from "./content";
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: "bad_request" | "not_found" | "locked" | "judge_unavailable", message: string) {
+  constructor(public status: number, public code: "bad_request" | "not_found" | "locked" | "judge_unavailable" | "leetcode_unavailable", message: string) {
     super(message);
   }
 }

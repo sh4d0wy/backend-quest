@@ -1,7 +1,8 @@
-import { asc, eq, isNotNull } from "drizzle-orm";
+import { asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, chapterProgress, chapters, submissions } from "@/db/schema";
+import { categories, chapterProgress, chapters, problemProgress, problems, subjects, submissions } from "@/db/schema";
 import { ApiError } from "./http";
+import { problemUrl } from "./problems";
 import { unlockedChapterIds } from "./unlock";
 
 /** Exercise ids with at least one AC submission. */
@@ -10,13 +11,17 @@ export async function solvedExerciseIds() {
   return new Set(rows.map((r) => r.id));
 }
 
-/** Every chapter in course order (category position, then chapter position) with its read state and lock state. */
+/** Every chapter in course order (subject, category, chapter position) with its read state and lock state (per subject, D26). */
 export async function courseChapters() {
-  const rows = await db.select({ id: chapters.id, slug: chapters.slug, title: chapters.title, available: chapters.available, read: isNotNull(chapterProgress.chapterId).mapWith(Boolean) })
+  const rows = await db.select({
+    id: chapters.id, slug: chapters.slug, title: chapters.title, available: chapters.available, category: chapters.category,
+    subject: categories.subject, read: isNotNull(chapterProgress.chapterId).mapWith(Boolean),
+  })
     .from(chapters)
     .innerJoin(categories, eq(categories.slug, chapters.category))
+    .leftJoin(subjects, eq(subjects.slug, categories.subject)) // left: a missing subjects row (before the seed) must not hide chapters
     .leftJoin(chapterProgress, eq(chapterProgress.chapterId, chapters.id))
-    .orderBy(asc(categories.position), asc(chapters.position));
+    .orderBy(asc(subjects.position), asc(categories.position), asc(chapters.position));
   const unlocked = unlockedChapterIds(rows);
   return rows.map((r) => ({ ...r, unlocked: unlocked.has(r.id), locked: !unlocked.has(r.id) }));
 }
@@ -24,4 +29,16 @@ export async function courseChapters() {
 /** Throws 403 `locked` if the chapter is locked (D20). */
 export async function assertUnlocked(chapterId: number) {
   if ((await courseChapters()).find((r) => r.id === chapterId)?.locked) throw new ApiError(403, "locked", "Finish the previous chapter first");
+}
+
+/** The problems of these chapters in order, as the contract's `Problem` plus their chapterId. */
+export async function problemsOf(chapterIds: number[]) {
+  if (!chapterIds.length) return [];
+  const rows = await db.select({ p: problems, doneAt: problemProgress.doneAt }).from(problems)
+    .leftJoin(problemProgress, eq(problemProgress.problemId, problems.id))
+    .where(inArray(problems.chapterId, chapterIds)).orderBy(asc(problems.position));
+  return rows.map(({ p, doneAt }) => ({
+    chapterId: p.chapterId,
+    problem: { slug: p.slug, title: p.title, difficulty: p.difficulty, url: problemUrl(p.slug), neetcode150: p.neetcode150, xp: p.xp, done: doneAt !== null },
+  }));
 }

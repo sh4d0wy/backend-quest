@@ -5,11 +5,19 @@ import type { JudgeResult } from "judge";
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
+// Synced from content/subjects.json.
+export const subjects = pgTable("subjects", {
+  slug: text().primaryKey(),
+  title: text().notNull(),
+  position: integer().notNull(),
+});
+
 // Synced from content/categories.json.
 export const categories = pgTable("categories", {
   slug: text().primaryKey(),
+  subject: text().notNull().default("backend"), // = subjects.slug (no FK, like chapters.category)
   title: text().notNull(),
-  position: integer().notNull(), // course order
+  position: integer().notNull(), // course order within the subject
   topicCount: integer().notNull(),
   mustCount: integer().notNull(),
 });
@@ -43,6 +51,34 @@ export const exercises = pgTable("exercises", {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [index().on(t.chapterId)]);
 
+// DSA LeetCode problems, synced from content/problems.json; slug = LeetCode titleSlug.
+export const problems = pgTable("problems", {
+  id: serial().primaryKey(),
+  slug: text().notNull().unique(),
+  chapterId: integer().notNull().references(() => chapters.id),
+  title: text().notNull(),
+  difficulty: text().notNull(), // easy | medium | hard
+  position: integer().notNull(), // order within its chapter = file order
+  neetcode150: boolean().notNull().default(false),
+  xp: integer().notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [index().on(t.chapterId)]);
+
+// One row per problem currently marked done; unmarking deletes it (the XP stays in xp_events).
+export const problemProgress = pgTable("problem_progress", {
+  problemId: integer().primaryKey().references(() => problems.id),
+  doneAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+// Single row (id = 1): the learner's linked LeetCode username. No credentials.
+export const leetcodeAccount = pgTable("leetcode_account", {
+  id: integer().primaryKey().default(1),
+  username: text(),
+  syncedAt: timestamp({ withTimezone: true }),
+  lastError: text(),
+});
+
 // Single learner: one row per chapter marked read.
 export const chapterProgress = pgTable("chapter_progress", {
   chapterId: integer().primaryKey().references(() => chapters.id),
@@ -69,11 +105,12 @@ export const activityDays = pgTable("activity_days", {
 export const xpEvents = pgTable("xp_events", {
   id: serial().primaryKey(),
   amount: integer().notNull(),
-  reason: text().notNull(), // e.g. chapter_read, exercise_solved
+  reason: text().notNull(), // chapter_read | exercise_solved | problem_done
   chapterId: integer().references(() => chapters.id),
   exerciseId: integer().references(() => exercises.id),
+  problemId: integer().references(() => problems.id),
   createdAt: createdAt(),
 }, (t) => [
   // XP is awarded at most once per (reason, source), even under concurrent requests.
-  unique().on(t.reason, t.chapterId, t.exerciseId).nullsNotDistinct(),
+  unique().on(t.reason, t.chapterId, t.exerciseId, t.problemId).nullsNotDistinct(),
 ]);

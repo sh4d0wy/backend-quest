@@ -1,38 +1,55 @@
 import { asc, count, eq, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
-import { activityDays, categories, chapterProgress, chapters, exercises, xpEvents } from "@/db/schema";
+import { activityDays, categories, chapterProgress, chapters, exercises, problemProgress, problems, subjects, xpEvents } from "@/db/schema";
 import { route } from "@/server/http";
 import { courseChapters, solvedExerciseIds } from "@/server/queries";
 import { computeStreak, dayOf, TIME_ZONE } from "@/server/streak";
 
 const percent = (part: number, whole: number) => (whole ? Math.round((100 * part) / whole) : 0);
+const countIf = (cond: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${cond})`.mapWith(Number);
 
 export const GET = route(async () => {
-  const [[xp], days, cats, readByCat, [exCount], solved, course] = await Promise.all([
+  const [[xp], days, subs, cats, readByCat, [exCount], solved, course, [probs]] = await Promise.all([
     db.select({ total: sum(xpEvents.amount).mapWith(Number) }).from(xpEvents),
     db.select({ day: activityDays.day }).from(activityDays),
-    db.select().from(categories).orderBy(asc(categories.position)),
-    db.select({ category: chapters.category, read: count(), mustRead: sql<number>`count(*) filter (where ${chapters.isMust})`.mapWith(Number) })
+    db.select().from(subjects).orderBy(asc(subjects.position)),
+    db.select({ c: categories }).from(categories).leftJoin(subjects, eq(subjects.slug, categories.subject))
+      .orderBy(asc(subjects.position), asc(categories.position)),
+    db.select({ category: chapters.category, read: count(), mustRead: countIf(sql`${chapters.isMust}`) })
       .from(chapterProgress).innerJoin(chapters, eq(chapters.id, chapterProgress.chapterId)).groupBy(chapters.category),
     db.select({ n: count() }).from(exercises),
     solvedExerciseIds(),
     courseChapters(),
+    db.select({
+      total: count(), done: countIf(sql`${problemProgress.problemId} is not null`),
+      ncTotal: countIf(sql`${problems.neetcode150}`), ncDone: countIf(sql`${problems.neetcode150} and ${problemProgress.problemId} is not null`),
+    }).from(problems).leftJoin(problemProgress, eq(problemProgress.problemId, problems.id)),
   ]);
-  const next = course.find((r) => !r.read); // the frontier
   const today = dayOf();
   const { current, longest, activeToday } = computeStreak(days.map((d) => d.day), today);
   const readOf = (slug: string) => readByCat.find((r) => r.category === slug);
-  const mustTotal = cats.reduce((n, c) => n + c.mustCount, 0);
-  const mustRead = cats.reduce((n, c) => n + (readOf(c.slug)?.mustRead ?? 0), 0);
+  const total = (list: typeof cats, f: (c: (typeof cats)[number]["c"]) => number) => list.reduce((n, { c }) => n + f(c), 0);
   return {
     xp: xp?.total ?? 0,
     streak: { current, longest, activeToday, today, timeZone: TIME_ZONE },
-    categories: cats.map((c) => {
-      const read = readOf(c.slug)?.read ?? 0;
-      return { slug: c.slug, title: c.title, topicCount: c.topicCount, read, percent: percent(read, c.topicCount) };
+    subjects: subs.map((s) => {
+      const own = cats.filter(({ c }) => c.subject === s.slug);
+      const topicCount = total(own, (c) => c.topicCount);
+      const read = total(own, (c) => readOf(c.slug)?.read ?? 0);
+      const mustTotal = total(own, (c) => c.mustCount);
+      const mustRead = total(own, (c) => readOf(c.slug)?.mustRead ?? 0);
+      const next = course.find((r) => r.subject === s.slug && !r.read); // this subject's frontier
+      return {
+        slug: s.slug, title: s.title, topicCount, read, percent: percent(read, topicCount),
+        must: { total: mustTotal, read: mustRead, percent: percent(mustRead, mustTotal) },
+        next: next ? { slug: next.slug, title: next.title, available: next.available } : null,
+      };
     }),
-    must: { total: mustTotal, read: mustRead, percent: percent(mustRead, mustTotal) },
+    categories: cats.map(({ c }) => {
+      const read = readOf(c.slug)?.read ?? 0;
+      return { subject: c.subject, slug: c.slug, title: c.title, topicCount: c.topicCount, read, percent: percent(read, c.topicCount) };
+    }),
     exercises: { solved: solved.size, available: exCount.n },
-    next: next ? { slug: next.slug, title: next.title, available: next.available } : null,
+    problems: { done: probs.done, total: probs.total, neetcode150: { done: probs.ncDone, total: probs.ncTotal } },
   };
 });
