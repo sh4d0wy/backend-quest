@@ -4,6 +4,7 @@ import { GlossaryProvider } from "@/components/Glossary";
 import { HeaderStats } from "@/components/HeaderStats";
 import { SyncToast } from "@/components/leetcode";
 import { NavLinks } from "@/components/NavLinks";
+import { UserMenu } from "@/components/UserMenu";
 import "@/components/quest.css";
 
 export const metadata: Metadata = {
@@ -31,8 +32,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             </span>
           </Link>
           <NavLinks />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
             <HeaderStats />
+            <UserMenu />
           </div>
         </nav>
       </header>
