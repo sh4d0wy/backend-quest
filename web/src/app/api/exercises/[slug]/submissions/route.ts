@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { runSubmission, type JudgeResult } from "judge";
 import { db } from "@/db";
-import { exercises, submissions } from "@/db/schema";
+import { exercises, solutionReveals, submissions } from "@/db/schema";
 import { exerciseDir } from "@/server/content";
 import { ApiError, notFound, route, slugParam, type SlugCtx } from "@/server/http";
 import { assertUnlocked } from "@/server/queries";
@@ -20,6 +20,8 @@ export const POST = route(async (req, ctx: SlugCtx, userId) => {
   const [ex] = await db.select().from(exercises).where(eq(exercises.slug, slug));
   if (!ex) throw notFound("Exercise");
   await assertUnlocked(userId, ex.chapterId); // before the insert: a locked submission is neither stored nor judged
+  const [revealed] = await db.select({ id: solutionReveals.exerciseId }).from(solutionReveals).where(and(eq(solutionReveals.userId, userId), eq(solutionReveals.exerciseId, ex.id)));
+  if (revealed) throw new ApiError(403, "solution_revealed", "You viewed the solution, so this side quest can't be submitted"); // D38: not stored, not judged
 
   // Saved before judging so the code survives a judge crash (D9).
   const [{ id }] = await db.insert(submissions).values({ userId, exerciseId: ex.id, code }).returning({ id: submissions.id });

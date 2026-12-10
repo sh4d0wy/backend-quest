@@ -10,7 +10,7 @@ import { CONTENT_DIR, REPO_ROOT, SLUG, chapterFile, exerciseDir, readIfExists, s
 import { parseGlossary } from "../server/glossary";
 import { NEETCODE_150, parseProblems } from "../server/problems";
 import { db } from "./index";
-import { categories, chapterProgress, chapters, exercises, problemProgress, problems, subjects, submissions, xpEvents } from "./schema";
+import { categories, chapterProgress, chapters, exercises, problemProgress, problems, solutionReveals, subjects, submissions, xpEvents } from "./schema";
 
 type Topic = { slug: string; title: string; category: string; order: number; must: boolean };
 
@@ -164,6 +164,7 @@ async function main() {
     const deletedEx = await tx.delete(exercises).where(and(staleEx,
       not(exists(tx.select().from(submissions).where(eq(submissions.exerciseId, exercises.id)))),
       not(exists(tx.select().from(xpEvents).where(eq(xpEvents.exerciseId, exercises.id)))),
+      not(exists(tx.select().from(solutionReveals).where(eq(solutionReveals.exerciseId, exercises.id)))),
     )).returning({ slug: exercises.slug });
     const stale = notInArray(chapters.slug, chapterRows.map((c) => c.slug));
     const deletedCh = await tx.delete(chapters).where(and(stale,

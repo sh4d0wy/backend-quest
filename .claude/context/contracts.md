@@ -5,7 +5,7 @@ The source of truth for every interface between agents. Whoever owns the interfa
 ## REST API (owner: backend)
 Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out. **Auth** (D35): every endpoint below needs a Better Auth session cookie, else 401 `unauthorized`; all progress (read, solved, done, XP, streak, plan, LeetCode link) is the signed-in user's own. Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
 
-**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `unauthorized` (401, no valid session cookie: sign in first), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `leetcode_unavailable` (502, LeetCode's GraphQL failed, timed out, or answered in an unexpected shape; the message is stored as `lastError`), `internal` (500).
+**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `unauthorized` (401, no valid session cookie: sign in first), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `solution_revealed` (403, message "You viewed the solution, so this side quest can't be submitted": a submission after the user revealed the exercise's solution, not stored and never judged), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `leetcode_unavailable` (502, LeetCode's GraphQL failed, timed out, or answered in an unexpected shape; the message is stored as `lastError`), `internal` (500).
 
 | Method | Path | Request body | 200 response |
 |--------|------|--------------|--------------|
@@ -13,7 +13,8 @@ Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out.
 | GET | `/api/chapters/<slug>` | none | `ChapterDetail` (404 if unknown or not available, 403 `locked`) |
 | POST | `/api/chapters/<slug>/read` | none | `{ "readAt": string, "xpAwarded": number }`; idempotent, `xpAwarded` is 0 after the first call; 403 `locked` |
 | GET | `/api/exercises/<slug>` | none | `ExerciseDetail`; 403 `locked` if its chapter is locked |
-| POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }`; 403 `locked` if its chapter is locked |
+| POST | `/api/exercises/<slug>/submissions` | `{ "code": string }` (1 byte .. 64 KB UTF-8) | `{ "submissionId": number, "result": JudgeResult, "xpAwarded": number, "solved": boolean }`; 403 `locked` if its chapter is locked; 403 `solution_revealed` if this user revealed its solution (D38) |
+| POST | `/api/exercises/<slug>/solution` | none | `{ "solution": string }` (the exercise's `solution.js`); records the reveal for this user (idempotent). From then on the exercise's `xp` is 0 unless it was already solved, and submissions get 403 `solution_revealed`; 403 `locked` if its chapter is locked (D38) |
 | GET | `/api/stats` | none | `Stats` |
 | GET | `/api/categories/<slug>/problems` | none | `ProblemBook` (404 if the category is unknown; locked chapters are listed too) |
 | PUT | `/api/problems/<slug>/done` | `{ "done": boolean }` | `{ "done": boolean, "xpAwarded": number }`; idempotent; `done: false` removes the mark but keeps any XP; 404 unknown problem; 403 `locked` if its chapter is locked |
@@ -89,14 +90,15 @@ interface ChapterDetail {
   xp: number; summary: string; readingMinutes: number;
   markdown: string;                            // body after the frontmatter (starts at ## headings)
   readAt: string | null;                       // null = not read yet
-  exercises: { slug: string; title: string; difficulty: "easy" | "medium" | "hard"; xp: number; solved: boolean }[];
+  exercises: { slug: string; title: string; difficulty: "easy" | "medium" | "hard"; xp: number; solved: boolean }[];  // xp = 0 once the solution was revealed before solving (D38)
   problems: Problem[];                         // in order; [] for Backend chapters
 }
 
-// GET /api/exercises/<slug>. Hidden cases are never sent; solution.js is never sent (D12).
+// GET /api/exercises/<slug>. Hidden cases are never sent; solution.js is sent only after this user revealed it (D12, D38).
 interface ExerciseDetail {
   slug: string; title: string; chapter: string;  // chapter slug
-  difficulty: "easy" | "medium" | "hard"; xp: number;
+  difficulty: "easy" | "medium" | "hard";
+  xp: number;                                  // 0 once the solution was revealed before solving (D38)
   markdown: string;                            // problem.md body after the frontmatter
   starterCode: string;                         // starter.js
   entry: string; timeLimitMs: number; memoryLimitMb: number;
@@ -104,6 +106,7 @@ interface ExerciseDetail {
   totalCases: number;
   solved: boolean;
   lastCode: string | null;                     // code of the latest submission, to restore the editor
+  solution: string | null;                     // solution.js once revealed (POST .../solution), else null; non-null = submissions are refused
 }
 
 // POST /api/exercises/<slug>/submissions: JudgeResult is the judge's type, unchanged (see "Judge interface").
@@ -170,6 +173,7 @@ Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migr
 | `leetcode_account` | `user_id` PK, `username`, `synced_at`, `last_error` | The user's linked LeetCode username and sync status. No credentials. |
 | `study_plan` | `user_id` PK, `start_day` date | The user's 90-day plan day 1 (D32); no row = not started. |
 | `activity_days` | PK (`user_id`, `day` date), `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
+| `solution_reveals` | (`user_id` -> user cascade, `exercise_id` -> exercises) PK, `revealed_at` | One row per exercise whose solution the user revealed (D38). |
 | `xp_events` | `id` serial PK, `user_id`, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount) per user. UNIQUE NULLS NOT DISTINCT (user_id, reason, chapter_id, exercise_id, problem_id): each award happens at most once per user. |
 | `user` | `id` text PK, `name`, `email` unique, `email_verified`, `image`, `created_at`, `updated_at` | Better Auth. |
 | `session` | `id` text PK, `token` unique, `user_id` -> user (cascade, indexed), `expires_at`, `ip_address`, `user_agent`, timestamps | Better Auth. |
@@ -341,4 +345,4 @@ exercises: []   # e.g. [idempotency-key-store] once that exercise exists
 | `difficulty` | `easy` \| `medium` \| `hard` | |
 | `xp` | integer | XP for the first AC: easy 30, medium 50, hard 80 |
 
-`content/exercises/<slug>/solution.js` is the reference solution content uses to verify `tests.json`. It is never sent to the browser or the learner.
+`content/exercises/<slug>/solution.js` is the reference solution content uses to verify `tests.json`. It is sent to a learner only after they choose to reveal it (`POST /api/exercises/<slug>/solution`, D38), which forfeits that exercise's XP and blocks further submissions.

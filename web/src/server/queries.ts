@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, chapterProgress, chapters, problemProgress, problems, subjects, submissions } from "@/db/schema";
+import { categories, chapterProgress, chapters, problemProgress, problems, solutionReveals, subjects, submissions } from "@/db/schema";
 import { ApiError } from "./http";
 import { problemUrl } from "./problems";
 import { unlockedChapterIds } from "./unlock";
@@ -9,6 +9,11 @@ import { unlockedChapterIds } from "./unlock";
 export async function solvedExerciseIds(userId: string) {
   const rows = await db.selectDistinct({ id: submissions.exerciseId }).from(submissions)
     .where(and(eq(submissions.userId, userId), eq(submissions.verdict, "AC")));
+  return new Set(rows.map((r) => r.id));
+}
+
+export async function revealedExerciseIds(userId: string) {
+  const rows = await db.select({ id: solutionReveals.exerciseId }).from(solutionReveals).where(eq(solutionReveals.userId, userId));
   return new Set(rows.map((r) => r.id));
 }
 

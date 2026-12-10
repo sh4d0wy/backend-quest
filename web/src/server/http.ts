@@ -3,7 +3,7 @@ import { auth } from "./auth";
 import { SLUG } from "./content";
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: "bad_request" | "unauthorized" | "not_found" | "locked" | "judge_unavailable" | "leetcode_unavailable", message: string) {
+  constructor(public status: number, public code: "bad_request" | "unauthorized" | "not_found" | "locked" | "solution_revealed" | "judge_unavailable" | "leetcode_unavailable", message: string) {
     super(message);
   }
 }

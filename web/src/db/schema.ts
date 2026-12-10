@@ -156,6 +156,13 @@ export const submissions = pgTable("submissions", {
   judgedAt: timestamp({ withTimezone: true }),
 }, (t) => [index().on(t.userId, t.exerciseId, t.createdAt)]);
 
+// One row per exercise whose solution.js the user revealed (D38): its submissions are refused from then on.
+export const solutionReveals = pgTable("solution_reveals", {
+  userId: userId(),
+  exerciseId: integer().notNull().references(() => exercises.id),
+  revealedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.exerciseId] })]);
+
 // One row per calendar day with any activity; streaks are runs of consecutive days.
 export const activityDays = pgTable("activity_days", {
   userId: userId(),
