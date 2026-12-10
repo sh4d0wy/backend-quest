@@ -49,5 +49,6 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Transcribed all 11 screenshots into `curriculum.md` (10 categories, 128 topics, 66 MUST, stable slugs; 5 unnamed system-design topics are placeholders)
 - [x] done: Chapter + problem.md format and `content/categories.json` in contracts.md; pilot chapter `content/chapters/api-design/idempotency.md` (3 Mermaid diagrams, validated)
 - [x] done: Pilot exercise `content/exercises/idempotency-key-store/` (20 cases, 17 hidden; reference solution passes, starter and 7 bug mutants fail)
-- [ ] P3: Chapters + exercises in course order (category 01 topic 01, 02, ...), in batches
+- [x] done: P3 chapters (2026-12-10): all 128 Backend chapters written (124 new in 21 parallel batches, `exercises: []`), 310 Mermaid diagrams; frontmatter YAML-parsed and matched to curriculum.md, contract sections and order, every /chapters link a curriculum slug, db:seed 178/178 available, all 128 pages render every diagram in Chrome. Facts written from memory, not source-checked
+- [ ] P3 exercises: judged exercises for the codeable Backend topics (only 3 exist)
 - [x] done: P3 batch 1 (course order): chapters monolith-vs-microservices, modular-monolith, api-gateway (11 Mermaid diagrams, parser-validated) + exercises module-boundary-checker (17 cases) and api-gateway-router (14 cases), both reference solutions AC through the real judge, starters WA, 29 bug mutants caught
