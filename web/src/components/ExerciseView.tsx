@@ -52,19 +52,83 @@ const defineQuestTheme: BeforeMount = (monaco) =>
     },
   });
 
+const editorOptions = {
+  minimap: { enabled: false },
+  fontSize: 14,
+  fontFamily: mono.style.fontFamily,
+  fontLigatures: true,
+  tabSize: 2,
+  scrollBeyondLastLine: false,
+  padding: { top: 12 },
+  cursorBlinking: "smooth",
+  smoothScrolling: true,
+} as const;
+
+/** "Show solution" with an inline confirm (D38): revealing forfeits the XP and closes submissions. */
+function ShowSolution({ solved, xp, onReveal }: { solved: boolean; xp: number; onReveal: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const btn = "rounded-md px-2 py-1 text-sm font-semibold transition-colors";
+  if (!asking)
+    return (
+      <button type="button" onClick={() => setAsking(true)} className={`${btn} ml-auto text-ink-400 underline underline-offset-2 hover:text-ember`}>
+        Show solution
+      </button>
+    );
+  return (
+    <div role="group" aria-labelledby="reveal-warning" className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-ember/40 bg-ember/5 px-3 py-2 text-sm">
+      <span id="reveal-warning" className="mr-auto text-ink-200">
+        {solved
+          ? "Show the solution? You keep the XP you already earned, but you can't submit this side quest again."
+          : `Show the solution? You forfeit this side quest's +${xp} XP and can't submit it afterwards.`}
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        aria-busy={busy}
+        onClick={async () => {
+          setBusy(true);
+          await onReveal().finally(() => setBusy(false));
+          setAsking(false);
+        }}
+        className={`${btn} bg-ember text-void hover:brightness-110 disabled:opacity-60`}
+      >
+        Yes, show it
+      </button>
+      {/* Focus lands on the safe choice: the trigger button is gone, so focus must move into the confirm. */}
+      <button type="button" autoFocus onClick={() => setAsking(false)} className={`${btn} text-ink-400 hover:text-ink-100`}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
 function Workspace({ ex, apiKey }: { ex: ExerciseDetail; apiKey: string }) {
   const [code, setCode] = useState(ex.lastCode ?? ex.starterCode);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<SubmitResponse>();
   const [err, setErr] = useState<string>();
   const { mutate } = useSWRConfig();
+  const revealed = ex.solution !== null;
+  const refresh = () =>
+    Promise.all([mutate(apiKey), mutate("/api/stats"), mutate("/api/chapters"), mutate(`/api/chapters/${ex.chapter}`), mutate("/api/plan")]);
+
+  async function reveal() {
+    setErr(undefined);
+    try {
+      await postJson<{ solution: string }>(`${apiKey}/solution`);
+      await refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
 
   async function submit() {
     setBusy(true);
     setErr(undefined);
     try {
       setRes(await postJson<SubmitResponse>(`${apiKey}/submissions`, { code }));
-      await Promise.all([mutate(apiKey), mutate("/api/stats"), mutate("/api/chapters"), mutate(`/api/chapters/${ex.chapter}`), mutate("/api/plan")]);
+      await refresh();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -98,23 +162,13 @@ function Workspace({ ex, apiKey }: { ex: ExerciseDetail; apiKey: string }) {
           beforeMount={defineQuestTheme}
           value={code}
           onChange={(v) => setCode(v ?? "")}
-          options={{
-            minimap: { enabled: false },
-            fontSize: 14,
-            fontFamily: mono.style.fontFamily,
-            fontLigatures: true,
-            tabSize: 2,
-            scrollBeyondLastLine: false,
-            padding: { top: 12 },
-            cursorBlinking: "smooth",
-            smoothScrolling: true,
-          }}
+          options={editorOptions}
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={submit}
-          disabled={busy || !code.trim()}
+          disabled={busy || revealed || !code.trim()}
           className="relative overflow-hidden rounded-lg bg-signal px-7 py-2.5 font-display font-bold tracking-wide text-void shadow-[0_0_20px_color-mix(in_srgb,var(--signal)_30%,transparent)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
         >
           {busy ? "Judging..." : "Submit"}
@@ -123,11 +177,30 @@ function Workspace({ ex, apiKey }: { ex: ExerciseDetail; apiKey: string }) {
           {ex.totalCases} test cases · {ex.timeLimitMs} ms · {ex.memoryLimitMb} MB per case
         </span>
         {res && res.xpAwarded > 0 && (
-          <span className="stamp ml-auto flex items-center gap-1 rounded-md bg-gold px-3 py-1 font-display font-bold text-void shadow-[0_0_16px_var(--gold)] [animation-delay:500ms]">
+          <span className="stamp flex items-center gap-1 rounded-md bg-gold px-3 py-1 font-display font-bold text-void shadow-[0_0_16px_var(--gold)] [animation-delay:500ms]">
             <Bolt /> +{res.xpAwarded} XP
           </span>
         )}
+        {!revealed && <ShowSolution solved={ex.solved} xp={ex.xp} onReveal={reveal} />}
       </div>
+      <p aria-live="polite" className="text-sm text-ember empty:hidden">
+        {revealed && "Submissions are closed: you viewed the solution, so this side quest can't be submitted."}
+      </p>
+      {ex.solution !== null && (
+        <div className="panel rise overflow-hidden rounded-xl border-ember/40">
+          <div className="border-b border-ink-700 bg-ink-850 px-3 py-2 font-mono text-xs text-ink-400">
+            reference solution <span className="text-ink-500">·</span> <span className="text-ember">read-only</span>
+          </div>
+          <Editor
+            height="40vh"
+            language="javascript"
+            theme="quest"
+            beforeMount={defineQuestTheme}
+            value={ex.solution}
+            options={{ ...editorOptions, readOnly: true, domReadOnly: true }}
+          />
+        </div>
+      )}
       {busy && (
         <div className="panel relative flex items-center gap-3 overflow-hidden rounded-xl px-4 py-3 text-sm text-ink-300" role="status">
           <div className="scan absolute inset-x-0 top-0 h-0.5 overflow-hidden" />
@@ -161,6 +234,9 @@ export function ExerciseView({ slug }: { slug: string }) {
         <div className="mt-3 mb-6 flex flex-wrap items-center gap-3 text-sm">
           <DifficultyBadge difficulty={data.difficulty} />
           <XpChip xp={data.xp} />
+          {data.solution !== null && (
+            <span className="rounded border border-ember/40 px-1.5 py-0.5 font-display text-xs font-bold tracking-wider text-ember uppercase">Solution viewed</span>
+          )}
           {data.solved && (
             <span className="flex items-center gap-1 font-semibold text-signal">
               <Check className="h-3.5 w-3.5" /> Solved

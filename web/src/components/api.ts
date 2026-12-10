@@ -75,6 +75,7 @@ export interface ExerciseDetail {
   totalCases: number;
   solved: boolean;
   lastCode: string | null;
+  solution: string | null; // solution.js once revealed (D38); non-null = submissions are refused, xp is 0 unless already solved
 }
 export interface Stats {
   xp: number;
