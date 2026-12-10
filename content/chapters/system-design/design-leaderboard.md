@@ -5,7 +5,7 @@ category: system-design
 order: 17
 must: false
 xp: 10
-summary: Design a real-time leaderboard and top-K service: Redis sorted sets, ranking queries, sharding, time windows and approximate top-K with sketches.
+summary: "Design a real-time leaderboard and top-K service: Redis sorted sets, ranking queries, sharding, time windows and approximate top-K with sketches."
 readingMinutes: 13
 exercises: []
 ---

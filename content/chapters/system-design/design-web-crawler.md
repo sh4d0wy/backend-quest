@@ -5,7 +5,7 @@ category: system-design
 order: 13
 must: false
 xp: 10
-summary: Design a polite, scalable crawler: URL frontier, per-host politeness, deduplication, and recrawl scheduling.
+summary: "Design a polite, scalable crawler: URL frontier, per-host politeness, deduplication, and recrawl scheduling."
 readingMinutes: 14
 exercises: []
 ---

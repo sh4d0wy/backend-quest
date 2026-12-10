@@ -5,7 +5,7 @@ category: caching
 order: 2
 must: true
 xp: 20
-summary: How cached data is kept correct enough: expiry with TTLs, explicit deletes, event-driven and versioned invalidation, and the races that make each of them leak stale data.
+summary: "How cached data is kept correct enough: expiry with TTLs, explicit deletes, event-driven and versioned invalidation, and the races that make each of them leak stale data."
 readingMinutes: 20
 exercises: []
 ---

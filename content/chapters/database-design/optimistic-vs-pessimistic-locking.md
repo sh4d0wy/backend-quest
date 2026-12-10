@@ -5,7 +5,7 @@ category: database-design
 order: 9
 must: true
 xp: 20
-summary: Two ways to stop concurrent writers from clobbering each other: lock first and wait (pessimistic) or check at write time and retry (optimistic).
+summary: "Two ways to stop concurrent writers from clobbering each other: lock first and wait (pessimistic) or check at write time and retry (optimistic)."
 readingMinutes: 20
 exercises: []
 ---

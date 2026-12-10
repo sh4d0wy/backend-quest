@@ -5,7 +5,7 @@ category: system-design
 order: 15
 must: false
 xp: 10
-summary: Design a Dynamo-style distributed key-value store: partitioning, replication, tunable consistency, failure handling and the storage engine.
+summary: "Design a Dynamo-style distributed key-value store: partitioning, replication, tunable consistency, failure handling and the storage engine."
 readingMinutes: 16
 exercises: []
 ---

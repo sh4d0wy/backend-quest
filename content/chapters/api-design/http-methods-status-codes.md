@@ -5,7 +5,7 @@ category: api-design
 order: 2
 must: true
 xp: 20
-summary: The vocabulary of HTTP: which method to use for which intent, what safe and idempotent guarantee, and which status code tells the client the truth.
+summary: "The vocabulary of HTTP: which method to use for which intent, what safe and idempotent guarantee, and which status code tells the client the truth."
 readingMinutes: 17
 exercises: []
 ---

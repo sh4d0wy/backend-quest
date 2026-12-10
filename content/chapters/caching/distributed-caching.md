@@ -5,7 +5,7 @@ category: caching
 order: 5
 must: false
 xp: 10
-summary: How a cache spans many nodes: partitioning keys with consistent hashing or hash slots, replicating for availability, layering local and remote caches, and what breaks when nodes come and go.
+summary: "How a cache spans many nodes: partitioning keys with consistent hashing or hash slots, replicating for availability, layering local and remote caches, and what breaks when nodes come and go."
 readingMinutes: 14
 exercises: []
 ---

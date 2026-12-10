@@ -5,7 +5,7 @@ category: caching
 order: 11
 must: false
 xp: 10
-summary: Compare the two dominant in-memory stores: Memcached as a simple multi-threaded cache, Redis as a data-structure server with persistence, replication and clustering.
+summary: "Compare the two dominant in-memory stores: Memcached as a simple multi-threaded cache, Redis as a data-structure server with persistence, replication and clustering."
 readingMinutes: 11
 exercises: []
 ---

@@ -5,7 +5,7 @@ category: system-design
 order: 16
 must: false
 xp: 10
-summary: Design a three-sided food delivery marketplace: restaurant search, order lifecycle, delivery partner dispatch, live tracking and ETA.
+summary: "Design a three-sided food delivery marketplace: restaurant search, order lifecycle, delivery partner dispatch, live tracking and ETA."
 readingMinutes: 15
 exercises: []
 ---
