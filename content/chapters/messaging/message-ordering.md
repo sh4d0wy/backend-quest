@@ -116,6 +116,13 @@ Commit offsets only up to the lowest contiguous completed offset, otherwise a cr
 
 **Sagas and workflows.** If a step must follow another, model it explicitly (state machine, [Saga Pattern](/chapters/saga-pattern)) rather than hoping the broker's order carries the logic: the next command is only emitted after the previous reply.
 
+## Real-world examples
+
+- **Banking ledger:** key by `accountId`; each account's transactions are serialized, different accounts run in parallel.
+- **Order lifecycle:** key by `orderId`, version stamped by the order service via an outbox; the read model uses version-guarded upserts.
+- **Chat:** per-conversation ordering via `conversationId` as key; clients also sort by a server sequence number (see [Design a Chat System](/chapters/design-chat-system)).
+- **CDC to search index:** Debezium emits changes keyed by primary key so each row's updates stay ordered into Kafka; the indexer upserts by version.
+
 ## Trade-offs
 
 | Choice | Gain | Cost |
@@ -136,13 +143,6 @@ Commit offsets only up to the lowest contiguous completed offset, otherwise a cr
 - Retrying through a different path without parking the key's later events.
 - Using SQS Standard for order-sensitive flows.
 - Letting two services write events for the same entity.
-
-## Real-world examples
-
-- **Banking ledger:** key by `accountId`; each account's transactions are serialized, different accounts run in parallel.
-- **Order lifecycle:** key by `orderId`, version stamped by the order service via an outbox; the read model uses version-guarded upserts.
-- **Chat:** per-conversation ordering via `conversationId` as key; clients also sort by a server sequence number (see [Design a Chat System](/chapters/design-chat-system)).
-- **CDC to search index:** Debezium emits changes keyed by primary key so each row's updates stay ordered into Kafka; the indexer upserts by version.
 
 ## Interview questions
 
