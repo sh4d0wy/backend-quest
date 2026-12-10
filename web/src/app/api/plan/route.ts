@@ -8,18 +8,18 @@ import { dayOf } from "@/server/streak";
 
 const doneDay = (at: Date | null) => (at ? dayOf(at) : null);
 
-async function getPlan() {
-  const [row] = await db.select().from(studyPlan).where(eq(studyPlan.id, 1));
+async function getPlan(userId: string) {
+  const [row] = await db.select().from(studyPlan).where(eq(studyPlan.userId, userId));
   if (!row) return null;
   const [course, exs] = await Promise.all([
-    courseChapters(),
-    // Each exercise with its first AC time (null = unsolved).
+    courseChapters(userId),
+    // Each exercise with the user's first AC time (null = unsolved).
     db.select({ chapterId: exercises.chapterId, slug: exercises.slug, title: exercises.title, solvedAt: min(submissions.createdAt) })
       .from(exercises)
-      .leftJoin(submissions, and(eq(submissions.exerciseId, exercises.id), eq(submissions.verdict, "AC")))
+      .leftJoin(submissions, and(eq(submissions.exerciseId, exercises.id), eq(submissions.userId, userId), eq(submissions.verdict, "AC")))
       .groupBy(exercises.id).orderBy(asc(exercises.position), asc(exercises.id)),
   ]);
-  const probs = await problemsOf(course.filter((c) => c.subject === "dsa").map((c) => c.id));
+  const probs = await problemsOf(userId, course.filter((c) => c.subject === "dsa").map((c) => c.id));
 
   const units = new Map<string, Unit[]>(); // subject -> units, in course (subject) order
   for (const c of course) {
@@ -37,11 +37,11 @@ async function getPlan() {
   return buildPlan(row.startDay, dayOf(), [...units.values()]);
 }
 
-export const GET = route(async () => ({ plan: await getPlan() }));
+export const GET = route(async (_req, _ctx, userId) => ({ plan: await getPlan(userId) }));
 
 // Starts or restarts the plan: day 1 = today (D15 zone); progress is kept.
-export const PUT = route(async () => {
+export const PUT = route(async (_req, _ctx, userId) => {
   const startDay = dayOf();
-  await db.insert(studyPlan).values({ id: 1, startDay }).onConflictDoUpdate({ target: studyPlan.id, set: { startDay } });
-  return { plan: await getPlan() };
+  await db.insert(studyPlan).values({ userId, startDay }).onConflictDoUpdate({ target: studyPlan.userId, set: { startDay } });
+  return { plan: await getPlan(userId) };
 });

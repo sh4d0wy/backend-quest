@@ -1,21 +1,21 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, chapterProgress, chapters, exercises, subjects } from "@/db/schema";
 import { route } from "@/server/http";
 import { courseChapters, problemsOf, solvedExerciseIds } from "@/server/queries";
 
-export const GET = route(async () => {
+export const GET = route(async (_req, _ctx, userId) => {
   const [subs, cats, chs, exs, solved, course] = await Promise.all([
     db.select().from(subjects).orderBy(asc(subjects.position)),
     db.select({ c: categories }).from(categories).leftJoin(subjects, eq(subjects.slug, categories.subject))
       .orderBy(asc(subjects.position), asc(categories.position)),
     db.select({ ch: chapters, readAt: chapterProgress.readAt }).from(chapters)
-      .leftJoin(chapterProgress, eq(chapterProgress.chapterId, chapters.id)).orderBy(asc(chapters.position)),
+      .leftJoin(chapterProgress, and(eq(chapterProgress.chapterId, chapters.id), eq(chapterProgress.userId, userId))).orderBy(asc(chapters.position)),
     db.select({ id: exercises.id, chapterId: exercises.chapterId }).from(exercises),
-    solvedExerciseIds(),
-    courseChapters(),
+    solvedExerciseIds(userId),
+    courseChapters(userId),
   ]);
-  const probs = await problemsOf(course.map((r) => r.id));
+  const probs = await problemsOf(userId, course.map((r) => r.id));
   const locked = new Set(course.filter((r) => r.locked).map((r) => r.id));
   return {
     subjects: subs.map((s) => ({ slug: s.slug, title: s.title, order: s.position })),

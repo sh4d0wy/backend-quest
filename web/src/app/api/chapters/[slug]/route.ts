@@ -5,21 +5,21 @@ import { chapterFile, readIfExists, splitFrontmatter } from "@/server/content";
 import { notFound, route, slugParam, type SlugCtx } from "@/server/http";
 import { assertUnlocked, problemsOf, solvedExerciseIds } from "@/server/queries";
 
-export const GET = route(async (_req, ctx: SlugCtx) => {
+export const GET = route(async (_req, ctx: SlugCtx, userId) => {
   const slug = await slugParam(ctx, "Chapter");
   const [row] = await db.select({ ch: chapters, readAt: chapterProgress.readAt, subject: categories.subject }).from(chapters)
     .innerJoin(categories, eq(categories.slug, chapters.category))
-    .leftJoin(chapterProgress, eq(chapterProgress.chapterId, chapters.id))
+    .leftJoin(chapterProgress, and(eq(chapterProgress.chapterId, chapters.id), eq(chapterProgress.userId, userId)))
     .where(and(eq(chapters.slug, slug), eq(chapters.available, true)));
   if (!row) throw notFound("Chapter");
   const { ch, readAt, subject } = row;
-  await assertUnlocked(ch.id);
+  await assertUnlocked(userId, ch.id);
   const file = await readIfExists(chapterFile(ch.category, ch.slug));
   if (file === null) throw notFound("Chapter");
   const [exs, solved, probs] = await Promise.all([
     db.select().from(exercises).where(eq(exercises.chapterId, ch.id)).orderBy(asc(exercises.position)),
-    solvedExerciseIds(),
-    problemsOf([ch.id]),
+    solvedExerciseIds(userId),
+    problemsOf(userId, [ch.id]),
   ]);
   return {
     subject,

@@ -10,7 +10,7 @@ import { awardXp } from "@/server/xp";
 // No `runtime = "nodejs"` export: with cacheComponents, Next 16 rejects it and Node.js is the only runtime anyway.
 const MAX_CODE_BYTES = 64 * 1024; // the judge's limit
 
-export const POST = route(async (req, ctx: SlugCtx) => {
+export const POST = route(async (req, ctx: SlugCtx, userId) => {
   const slug = await slugParam(ctx, "Exercise");
   const body: unknown = await req.json().catch(() => null);
   const code = (body as { code?: unknown } | null)?.code;
@@ -19,10 +19,10 @@ export const POST = route(async (req, ctx: SlugCtx) => {
 
   const [ex] = await db.select().from(exercises).where(eq(exercises.slug, slug));
   if (!ex) throw notFound("Exercise");
-  await assertUnlocked(ex.chapterId); // before the insert: a locked submission is neither stored nor judged
+  await assertUnlocked(userId, ex.chapterId); // before the insert: a locked submission is neither stored nor judged
 
   // Saved before judging so the code survives a judge crash (D9).
-  const [{ id }] = await db.insert(submissions).values({ exerciseId: ex.id, code }).returning({ id: submissions.id });
+  const [{ id }] = await db.insert(submissions).values({ userId, exerciseId: ex.id, code }).returning({ id: submissions.id });
 
   let result: JudgeResult;
   try {
@@ -34,9 +34,9 @@ export const POST = route(async (req, ctx: SlugCtx) => {
 
   return db.transaction(async (tx) => {
     await tx.update(submissions).set({ verdict: result.verdict, results: result, judgedAt: new Date() }).where(eq(submissions.id, id));
-    const xpAwarded = result.verdict === "AC" ? await awardXp(tx, { amount: ex.xp, reason: "exercise_solved", exerciseId: ex.id }) : 0;
+    const xpAwarded = result.verdict === "AC" ? await awardXp(tx, userId, { amount: ex.xp, reason: "exercise_solved", exerciseId: ex.id }) : 0;
     const solved = result.verdict === "AC"
-      || (await tx.select({ id: submissions.id }).from(submissions).where(and(eq(submissions.exerciseId, ex.id), eq(submissions.verdict, "AC"))).limit(1)).length > 0;
+      || (await tx.select({ id: submissions.id }).from(submissions).where(and(eq(submissions.userId, userId), eq(submissions.exerciseId, ex.id), eq(submissions.verdict, "AC"))).limit(1)).length > 0;
     return { submissionId: id, result, xpAwarded, solved };
   });
 });

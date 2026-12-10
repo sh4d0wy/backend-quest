@@ -32,8 +32,14 @@ services:
     environment:
       DATABASE_URL: postgres://course:course@db:5432/course
       STREAK_TZ: ${STREAK_TZ:-UTC} # the container runs in UTC; set your zone in .env, e.g. STREAK_TZ=Asia/Kolkata
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-} # required: Better Auth refuses to start without it (openssl rand -base64 32)
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
     ports:
-      # localhost only: the app has no auth and runs submitted code, never publish it on 0.0.0.0.
+      # localhost only: the app runs submitted code with Docker socket access; never publish it on 0.0.0.0.
       - "127.0.0.1:3000:3000"
     volumes:
       # Root-equivalent access to the host's Docker: fine on your own machine, never on a shared server.

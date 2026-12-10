@@ -1,6 +1,6 @@
 # Progress
 
-Active plan: `.claude/plans/0004-ninety-day-plan.md` (earlier: 0001, 0002, 0003).
+Active plan: `.claude/plans/0005-accounts.md` (earlier: 0001–0004).
 Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] in progress`, `- [x] done: one-line summary`.
 
 ## Requests
@@ -19,6 +19,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Plan 0004 E2E in Chrome (2026-12-09): plan started 2 days back with backdated rows shows 🤩 day 1 (6/6), 🙂 day 2 frozen at 3/5 while its checklist shows 4/5 "(3 by that day's end)", live 😞 today (1/5), future days blank; Dec 2026–Mar 2027 grids; no console errors; learner tables reset
 
 ## backend
+- [x] done: B3 (plan 0005): better-auth 1.7 (`server/auth.ts`, email+password, Google/GitHub only when env set, `/api/auth/[...all]`), auth tables + `user_id` cascade on all 7 progress tables (migration `0005_accounts` truncates old progress), `route()` 401 `unauthorized` + userId threaded through queries/xp/leetcode/every route, env + compose, contracts + D35/D36; verified two curl users isolated (stats, chapters, plan, lastCode), test users deleted
 - [x] done: B2 (plan 0004): migration `0004_study_plan` (single-row `study_plan`), pure `server/plan.ts` (`unitDay`, `dayMood`, `buildPlan`, UTC day-number date math) + 4 node:tests, `GET`/`PUT /api/plan` per contracts.md in 4 queries (plan row, `courseChapters()` now with `readAt`, exercises with min AC time, `problemsOf()` now with `doneAt`); verified 90 days / 377 items (128 + 3 + 50 + 196) and frozen counts on backdated rows, learner tables left empty
 - [x] done: B1 (plan 0003): migration `0003_subjects_problems` (subjects, `categories.subject`, problems, problem_progress, leetcode_account, `xp_events.problem_id` + widened UNIQUE; additive, progress survives), seed reads subjects.json (missing = backend only) and problems.json via `parseProblems` (dup/bad slug, non-DSA chapter, difficulty, NC150 = 150), per-subject unlock frontier, chapters/detail/stats per new contract, problem book, PUT problem done (403 locked, XP once), LeetCode GET/PUT/sync (`parseRecentAc`, 60 s skip, 502 `leetcode_unavailable` + lastError); 32 node:tests
 - [x] done: Glossary: nullable `chapters.definition` (migration `0002_chapter_definition`), seed loads `content/glossary.json` via `parseGlossary` in `web/src/server/glossary.ts` (missing file = `{}`, fails on unknown slug / empty / >200 chars, warns on missing topics; node:test added), `GET /api/chapters` returns `definition` (128/128 seeded)
@@ -29,6 +30,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Sequential chapter unlocking (D20): whole-course frontier (unwritten topics block), computed `locked` on GET /api/chapters, 403 `locked` on chapter detail/read and exercise detail/submit (checked before the submission is stored or judged), `next` (frontier, with `available`) on GET /api/stats; pure `unlockedChapterIds` + node:test
 
 ## frontend
+- [ ] F3 (plan 0005, after B3): `proxy.ts` login redirect, `/login` (email+password, Google/GitHub when enabled), auth client, header UserMenu + sign out, 401 → /login in the SWR fetcher
 - [x] done: F2 (plan 0004): `PlanCalendar` at the top of the dashboard (Start 90-day plan panel, "Day N of 90" header, Mon-first month grids with today/selected states and mood faces animated in quest.css, per-day checklist grouped by subject with LeetCode links in a new tab, lock / coming soon, inline Restart confirm), `Plan` types in api.ts, `/api/plan` revalidated by `refreshProgress`, mark-read and submit; `monthGrid` node:test
 - [x] done: F1 (plan 0003): Backend | DSA tabs on the skill map (`/chapters?subject=dsa`, per-subject "Up next"), DSA problem marker per chapter + "Problem book · done/total" node per DSA zone, `/problems/<category-slug>` page (grouped by chapter, locked rows disabled with hint), chapter "Practice problems" (external LeetCode links, NC150, optimistic done checkbox), dashboard per-subject blocks (ring, MUST, Continue learning, DSA problems/NC150 + LeetCode panel), shared auto-sync hook + toast; all `stats.next`/`stats.must` consumers moved to `stats.subjects[]`
 - [x] done: Glossary: plain left click on a `/chapters/<slug>` link in chapter/problem Markdown opens a right-side codex drawer (title, zone, MUST, definition with summary fallback, read/up next/locked/coming soon, "Read chapter →" only when open), real `<a href>` kept; `/glossary` A–Z page with title/definition filter and status chips; "Glossary" nav link

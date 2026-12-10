@@ -1,9 +1,60 @@
 // Column names are camelCase here and snake_case in Postgres (casing: "snake_case" in drizzle.config.ts and ./index.ts).
-// User-state FKs use the default ON DELETE NO ACTION on purpose: a content re-seed must never silently delete progress.
-import { boolean, date, index, integer, jsonb, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
+// FKs to content tables use the default ON DELETE NO ACTION on purpose: a content re-seed must never silently delete progress.
+// Every progress table has user_id -> user ON DELETE CASCADE (D35): deleting an account deletes its history.
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 import type { JudgeResult } from "judge";
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date());
+
+// Better Auth tables (better-auth 1.7 core schema; the drizzle adapter finds them by export name and property name).
+export const user = pgTable("user", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean().notNull().default(false),
+  image: text(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const session = pgTable("session", {
+  id: text().primaryKey(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  token: text().notNull().unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  ipAddress: text(),
+  userAgent: text(),
+  userId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
+}, (t) => [index().on(t.userId)]);
+
+export const account = pgTable("account", {
+  id: text().primaryKey(),
+  accountId: text().notNull(),
+  providerId: text().notNull(),
+  userId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text(),
+  refreshToken: text(),
+  idToken: text(),
+  accessTokenExpiresAt: timestamp({ withTimezone: true }),
+  refreshTokenExpiresAt: timestamp({ withTimezone: true }),
+  scope: text(),
+  password: text(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.userId)]);
+
+export const verification = pgTable("verification", {
+  id: text().primaryKey(),
+  identifier: text().notNull(),
+  value: text().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.identifier)]);
+
+const userId = () => text().notNull().references(() => user.id, { onDelete: "cascade" });
 
 // Synced from content/subjects.json.
 export const subjects = pgTable("subjects", {
@@ -67,49 +118,54 @@ export const problems = pgTable("problems", {
 
 // One row per problem currently marked done; unmarking deletes it (the XP stays in xp_events).
 export const problemProgress = pgTable("problem_progress", {
-  problemId: integer().primaryKey().references(() => problems.id),
+  userId: userId(),
+  problemId: integer().notNull().references(() => problems.id),
   doneAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [primaryKey({ columns: [t.userId, t.problemId] })]);
 
-// Single row (id = 1): the learner's linked LeetCode username. No credentials.
+// One row per user: their linked LeetCode username. No credentials.
 export const leetcodeAccount = pgTable("leetcode_account", {
-  id: integer().primaryKey().default(1),
+  userId: userId().primaryKey(),
   username: text(),
   syncedAt: timestamp({ withTimezone: true }),
   lastError: text(),
 });
 
-// The 90-day plan's day 1 (D32); single row, no row = not started.
+// The 90-day plan's day 1 (D32); one row per user, no row = not started.
 export const studyPlan = pgTable("study_plan", {
-  id: integer().primaryKey().default(1),
+  userId: userId().primaryKey(),
   startDay: date().notNull(),
 });
 
-// Single learner: one row per chapter marked read.
+// One row per (user, chapter marked read).
 export const chapterProgress = pgTable("chapter_progress", {
-  chapterId: integer().primaryKey().references(() => chapters.id),
+  userId: userId(),
+  chapterId: integer().notNull().references(() => chapters.id),
   readAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [primaryKey({ columns: [t.userId, t.chapterId] })]);
 
 // Row is inserted before judging (verdict null = pending) so the code survives a judge crash.
 export const submissions = pgTable("submissions", {
   id: serial().primaryKey(),
+  userId: userId(),
   exerciseId: integer().notNull().references(() => exercises.id),
   code: text().notNull(),
   verdict: text(), // overall: AC | WA | TLE | MLE | RE | CE; null while pending
   results: jsonb().$type<JudgeResult>(), // the whole JudgeResult; null while pending
   createdAt: createdAt(),
   judgedAt: timestamp({ withTimezone: true }),
-}, (t) => [index().on(t.exerciseId, t.createdAt)]);
+}, (t) => [index().on(t.userId, t.exerciseId, t.createdAt)]);
 
 // One row per calendar day with any activity; streaks are runs of consecutive days.
 export const activityDays = pgTable("activity_days", {
-  day: date().primaryKey(),
+  userId: userId(),
+  day: date().notNull(),
   createdAt: createdAt(),
-});
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
 
 export const xpEvents = pgTable("xp_events", {
   id: serial().primaryKey(),
+  userId: userId(),
   amount: integer().notNull(),
   reason: text().notNull(), // chapter_read | exercise_solved | problem_done
   chapterId: integer().references(() => chapters.id),
@@ -117,6 +173,6 @@ export const xpEvents = pgTable("xp_events", {
   problemId: integer().references(() => problems.id),
   createdAt: createdAt(),
 }, (t) => [
-  // XP is awarded at most once per (reason, source), even under concurrent requests.
-  unique().on(t.reason, t.chapterId, t.exerciseId, t.problemId).nullsNotDistinct(),
+  // XP is awarded at most once per (user, reason, source), even under concurrent requests.
+  unique().on(t.userId, t.reason, t.chapterId, t.exerciseId, t.problemId).nullsNotDistinct(),
 ]);

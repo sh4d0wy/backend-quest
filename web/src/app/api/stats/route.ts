@@ -1,4 +1,4 @@
-import { asc, count, eq, sql, sum } from "drizzle-orm";
+import { and, asc, count, eq, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { activityDays, categories, chapterProgress, chapters, exercises, problemProgress, problems, subjects, xpEvents } from "@/db/schema";
 import { route } from "@/server/http";
@@ -8,22 +8,23 @@ import { computeStreak, dayOf, TIME_ZONE } from "@/server/streak";
 const percent = (part: number, whole: number) => (whole ? Math.round((100 * part) / whole) : 0);
 const countIf = (cond: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${cond})`.mapWith(Number);
 
-export const GET = route(async () => {
+export const GET = route(async (_req, _ctx, userId) => {
   const [[xp], days, subs, cats, readByCat, [exCount], solved, course, [probs]] = await Promise.all([
-    db.select({ total: sum(xpEvents.amount).mapWith(Number) }).from(xpEvents),
-    db.select({ day: activityDays.day }).from(activityDays),
+    db.select({ total: sum(xpEvents.amount).mapWith(Number) }).from(xpEvents).where(eq(xpEvents.userId, userId)),
+    db.select({ day: activityDays.day }).from(activityDays).where(eq(activityDays.userId, userId)),
     db.select().from(subjects).orderBy(asc(subjects.position)),
     db.select({ c: categories }).from(categories).leftJoin(subjects, eq(subjects.slug, categories.subject))
       .orderBy(asc(subjects.position), asc(categories.position)),
     db.select({ category: chapters.category, read: count(), mustRead: countIf(sql`${chapters.isMust}`) })
-      .from(chapterProgress).innerJoin(chapters, eq(chapters.id, chapterProgress.chapterId)).groupBy(chapters.category),
+      .from(chapterProgress).innerJoin(chapters, eq(chapters.id, chapterProgress.chapterId))
+      .where(eq(chapterProgress.userId, userId)).groupBy(chapters.category),
     db.select({ n: count() }).from(exercises),
-    solvedExerciseIds(),
-    courseChapters(),
+    solvedExerciseIds(userId),
+    courseChapters(userId),
     db.select({
       total: count(), done: countIf(sql`${problemProgress.problemId} is not null`),
       ncTotal: countIf(sql`${problems.neetcode150}`), ncDone: countIf(sql`${problems.neetcode150} and ${problemProgress.problemId} is not null`),
-    }).from(problems).leftJoin(problemProgress, eq(problemProgress.problemId, problems.id)),
+    }).from(problems).leftJoin(problemProgress, and(eq(problemProgress.problemId, problems.id), eq(problemProgress.userId, userId))),
   ]);
   const today = dayOf();
   const { current, longest, activeToday } = computeStreak(days.map((d) => d.day), today);

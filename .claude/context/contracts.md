@@ -3,9 +3,9 @@
 The source of truth for every interface between agents. Whoever owns the interface keeps its section current in the same task that changes the code.
 
 ## REST API (owner: backend)
-Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out, no auth (single learner). Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
+Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out. **Auth** (D35): every endpoint below needs a Better Auth session cookie, else 401 `unauthorized`; all progress (read, solved, done, XP, streak, plan, LeetCode link) is the signed-in user's own. Slugs are the content slugs. Timestamps are ISO 8601 strings. Days are `YYYY-MM-DD` in the streak timezone (see D15).
 
-**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `leetcode_unavailable` (502, LeetCode's GraphQL failed, timed out, or answered in an unexpected shape; the message is stored as `lastError`), `internal` (500).
+**Errors**: any non-2xx response has the body `{ "error": { "code": string, "message": string } }`. Codes: `bad_request` (400, invalid JSON/body), `unauthorized` (401, no valid session cookie: sign in first), `not_found` (404, unknown slug, or a topic whose chapter file is not written yet), `locked` (403, message "Finish the previous chapter first": the chapter, or the exercise's chapter, is locked, see **Unlocking** below; a locked submission is not stored and never reaches the judge), `judge_unavailable` (503, the judge threw: Docker down, image missing; the submission is kept with `verdict: null`), `leetcode_unavailable` (502, LeetCode's GraphQL failed, timed out, or answered in an unexpected shape; the message is stored as `lastError`), `internal` (500).
 
 | Method | Path | Request body | 200 response |
 |--------|------|--------------|--------------|
@@ -22,6 +22,18 @@ Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out,
 | POST | `/api/leetcode/sync` | none | `{ "matched": string[], "xpAwarded": number, "syncedAt": string }`; `matched` = problem slugs newly marked done; 400 `bad_request` if no username is linked; within 60 s of the last successful sync it returns `matched: []` without calling LeetCode; 502 `leetcode_unavailable` |
 | GET | `/api/plan` | none | `{ plan: Plan \| null }` (`null` before the plan is started) |
 | PUT | `/api/plan` | none | `{ plan: Plan }`; starts the 90-day plan, or restarts it, with day 1 = today (D15 zone); progress is kept |
+
+**Accounts: `/api/auth/*`** is Better Auth's own handler (better-auth 1.7, `web/src/server/auth.ts`); its bodies and errors are Better Auth's, not the shape above. The client is `createAuthClient()` from `better-auth/react` (same origin, no baseURL needed). POSTs must send an `Origin` that matches `BETTER_AUTH_URL` (browsers do this). Session = an httpOnly cookie (`better-auth.session_token`, 7 days, refreshed on use).
+
+| Method | Path | Body | Notes |
+|--------|------|------|-------|
+| POST | `/api/auth/sign-up/email` | `{ name, email, password }` (password 8..128 chars) | creates the user and signs in (sets the cookie); `authClient.signUp.email` |
+| POST | `/api/auth/sign-in/email` | `{ email, password }` | `authClient.signIn.email` |
+| POST | `/api/auth/sign-in/social` | `{ provider: "google" \| "github", callbackURL }` | returns the provider redirect URL; `authClient.signIn.social`. Only works when that provider's env vars are set (see below) |
+| POST | `/api/auth/sign-out` | none | clears the session; `authClient.signOut` |
+| GET | `/api/auth/get-session` | none | `{ session, user: { id, name, email, image, ... } }` or `null`; `authClient.useSession()` |
+
+OAuth providers are enabled only when both env vars are set: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET`; callback URL `{BETTER_AUTH_URL}/api/auth/callback/{google|github}`. `BETTER_AUTH_SECRET` is required, `BETTER_AUTH_URL` defaults to `http://localhost:3000`.
 
 ```ts
 // GET /api/chapters: every curriculum topic (written or not), grouped by category, both in course order.
@@ -141,7 +153,7 @@ interface Stats {
 - **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise, first mark of a problem). For a problem marked by sync, the day is the LeetCode submission's day, not the sync's. `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
 
 ## Database schema summary (owner: backend)
-Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Single learner, no users table. Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. User-state FKs are ON DELETE NO ACTION, so a re-seed can't silently delete progress.
+Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Multi-user (D35; migration 0005 deleted the earlier single-user progress). Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. Progress FKs to content tables are ON DELETE NO ACTION, so a re-seed can't silently delete progress. Every progress table has `user_id` text NOT NULL -> `user.id` ON DELETE CASCADE (D35): deleting a user deletes their history.
 
 **Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/subjects.json`, `content/categories.json`, `content/problems.json` (fails unless exactly 150 entries have `neetcode150: true`), the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
 
@@ -151,14 +163,18 @@ Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migr
 | `categories` | `slug` text PK, `subject` (= subjects.slug, no FK, default `backend`), `title`, `position` (course order within the subject), `topic_count`, `must_count` | Synced from `content/categories.json`. |
 | `chapters` | `id` serial PK, `slug` unique, `title`, `category` (= categories.slug, no FK), `is_must`, `position` (order within category), `available`, `xp`, `summary` (null), `reading_minutes` (null), `definition` (null), `created_at`, `updated_at` | One row per curriculum topic (D16). `available` = the chapter file exists; `summary`/`reading_minutes` are null until then, `xp` defaults to 20 MUST / 10 other. `definition` comes from `content/glossary.json` (any topic, written or not). The body stays in the file. |
 | `exercises` | `id` serial PK, `slug` unique, `chapter_id` -> chapters, `title`, `position` (index in the chapter's `exercises` list, 1000 if unlisted), `difficulty`, `xp`, `created_at`, `updated_at` | Synced from `content/exercises/<slug>/problem.md` (dirs without `problem.md` are skipped). |
-| `chapter_progress` | `chapter_id` PK -> chapters, `read_at` | One row per chapter marked read. |
-| `submissions` | `id` serial PK, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (the whole JudgeResult, null = pending), `created_at`, `judged_at` | Inserted before judging, updated with the verdict after. An exercise is solved iff it has a submission with verdict AC. |
+| `chapter_progress` | PK (`user_id`, `chapter_id`), `chapter_id` -> chapters, `read_at` | One row per (user, chapter marked read). |
+| `submissions` | `id` serial PK, `user_id`, `exercise_id` -> exercises, `code`, `verdict` (overall AC/WA/TLE/MLE/RE/CE, null = pending), `results` jsonb (the whole JudgeResult, null = pending), `created_at`, `judged_at` | Index (`user_id`, `exercise_id`, `created_at`). Inserted before judging, updated with the verdict after. An exercise is solved for a user iff they have a submission with verdict AC. |
 | `problems` | `id` serial PK, `slug` unique (LeetCode titleSlug), `chapter_id` -> chapters, `title`, `difficulty`, `position` (order within the chapter = file order), `neetcode150`, `xp`, `created_at`, `updated_at` | Synced from `content/problems.json`; `xp` from difficulty (10/20/30). |
-| `problem_progress` | `problem_id` PK -> problems, `done_at` | One row per problem currently marked done; unmarking deletes the row. |
-| `leetcode_account` | `id` PK (always 1), `username`, `synced_at`, `last_error` | Single learner's linked LeetCode username and sync status. No credentials. |
-| `study_plan` | `id` PK (always 1), `start_day` date | The 90-day plan's day 1 (D32); no row = not started. |
-| `activity_days` | `day` date PK, `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
-| `xp_events` | `id` serial PK, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount). UNIQUE NULLS NOT DISTINCT (reason, chapter_id, exercise_id, problem_id): each award happens at most once. |
+| `problem_progress` | PK (`user_id`, `problem_id`), `problem_id` -> problems, `done_at` | One row per (user, problem currently marked done); unmarking deletes the row. |
+| `leetcode_account` | `user_id` PK, `username`, `synced_at`, `last_error` | The user's linked LeetCode username and sync status. No credentials. |
+| `study_plan` | `user_id` PK, `start_day` date | The user's 90-day plan day 1 (D32); no row = not started. |
+| `activity_days` | PK (`user_id`, `day` date), `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
+| `xp_events` | `id` serial PK, `user_id`, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount) per user. UNIQUE NULLS NOT DISTINCT (user_id, reason, chapter_id, exercise_id, problem_id): each award happens at most once per user. |
+| `user` | `id` text PK, `name`, `email` unique, `email_verified`, `image`, `created_at`, `updated_at` | Better Auth. |
+| `session` | `id` text PK, `token` unique, `user_id` -> user (cascade, indexed), `expires_at`, `ip_address`, `user_agent`, timestamps | Better Auth. |
+| `account` | `id` text PK, `user_id` -> user (cascade, indexed), `account_id`, `provider_id` (`credential` = email+password, `google`, `github`), `password` (hash), OAuth tokens, `scope`, timestamps | Better Auth. |
+| `verification` | `id` text PK, `identifier` (indexed), `value`, `expires_at`, timestamps | Better Auth (OAuth state etc.). |
 
 ## Exercise & test-case format (owner: judge; content writes files in this format)
 
