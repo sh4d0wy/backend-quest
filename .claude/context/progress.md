@@ -47,6 +47,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: (backend request) runSubmission now throws when the sandbox never started (daemon unreachable, image missing), detected by a harness `started` line instead of exit code 125; test with a bogus DOCKER_HOST
 
 ## content
+- [x] done: D41 backend category reorder (user request): categories.json `order` (api-design, auth-security, database-design, backend-architecture, then unchanged) + curriculum.md backend sections moved/renumbered with tables untouched; no other file hard-codes the order
 - [x] done: C1 (plan 0003): subjects.json, `subject` on categories.json + DSA categories, DSA topic tables in curriculum.md, problems.json (all NeetCode 150 + extras), DSA glossary entries (50 DSA topics/33 MUST in 19 categories, 196 problems = 150 NC150 + 46 extras, validated; NC150 list from memory, neetcode.io is a SPA and WebFetch returned nothing)
 - [x] done: C2 (plan 0003): all 50 DSA chapters written in 5 parallel batches (frontmatter/sections/captions script-checked, every /chapters link resolves, all 72 Mermaid diagrams render)
 - [x] Glossary: `content/glossary.json`, one-line definition for all 128 curriculum topics (done: 128 entries in course order, validated against curriculum slugs, all <=200 chars, plain text)

@@ -7,59 +7,24 @@ Conventions:
 - `#` is the topic number as printed on the screenshot; it is the chapter's `order` within its category.
 - Slugs are stable kebab-case IDs, unique across the whole course. Chapter file: `content/chapters/<category-slug>/<topic-slug>.md`. Don't rename a slug once a chapter exists (progress is keyed on it).
 - `(?)` marks text completed by guess because the screenshot cut it off at the right edge.
+- Category numbers (`## NN`, summary table) are the course order (D41), not the screenshot numbers; the order is api-design, auth-security, database-design, backend-architecture, then the rest as screenshotted.
 - Writing order: course order (category 01 topic 01, 02, ..., then category 02, ...), because chapters unlock strictly sequentially (contracts.md, "Unlocking"). ★ MUST only affects depth and XP, not order.
 
 | # | Category | Category slug | Topics | ★ MUST |
 |---|----------|---------------|--------|--------|
-| 01 | Backend Architecture | backend-architecture | 12 | 4 |
-| 02 | Database Design & Management | database-design | 14 | 10 |
-| 03 | API Design & Communication | api-design | 14 | 11 |
-| 04 | Caching Architecture | caching | 11 | 5 |
-| 05 | Distributed Systems & Scalability | distributed-systems | 12 | 9 |
-| 06 | Message Queues & Event-Driven Systems | messaging | 13 | 8 |
-| 07 | Authentication & Security | auth-security | 12 | 8 |
+| 01 | API Design & Communication | api-design | 14 | 11 |
+| 02 | Authentication & Security | auth-security | 12 | 8 |
+| 03 | Database Design & Management | database-design | 14 | 10 |
+| 04 | Backend Architecture | backend-architecture | 12 | 4 |
+| 05 | Caching Architecture | caching | 11 | 5 |
+| 06 | Distributed Systems & Scalability | distributed-systems | 12 | 9 |
+| 07 | Message Queues & Event-Driven Systems | messaging | 13 | 8 |
 | 08 | Performance & Reliability | performance-reliability | 12 | 4 |
 | 09 | DevOps, Deployment & Observability | devops-observability | 11 | 5 |
 | 10 | Real-World System Design | system-design | 17 | 2 |
 | | **Total** | | **128** | **66** |
 
-## 01 Backend Architecture (`backend-architecture`, 12 topics, 4 MUST)
-
-| # | ★ | Topic | Slug |
-|---|---|-------|------|
-| 01 | ★ | Monolith vs Microservices | monolith-vs-microservices |
-| 02 | | Modular Monolith | modular-monolith |
-| 03 | ★ | API Gateway | api-gateway |
-| 04 | | Backend for Frontend (BFF) | backend-for-frontend |
-| 05 | ★ | Service Discovery | service-discovery |
-| 06 | | Service Mesh | service-mesh |
-| 07 | ★ | Event-Driven Architecture | event-driven-architecture |
-| 08 | | Layered Architecture | layered-architecture |
-| 09 | | Clean / Hexagonal Architecture | clean-hexagonal-architecture |
-| 10 | | Domain-Driven Design (DDD) | domain-driven-design |
-| 11 | | Multi-Tenant Architecture | multi-tenant-architecture |
-| 12 | | Serverless (AWS Lambda) | serverless |
-
-## 02 Database Design & Management (`database-design`, 14 topics, 10 MUST)
-
-| # | ★ | Topic | Slug |
-|---|---|-------|------|
-| 01 | ★ | SQL vs NoSQL | sql-vs-nosql |
-| 02 | | Data Modeling & Schema Design | data-modeling-schema-design |
-| 03 | ★ | Normalization vs Denormalization | normalization-vs-denormalization |
-| 04 | ★ | Indexing (B-tree, Composite, Covering (?)) | indexing |
-| 05 | ★ | Replication (Leader–Follower, Multi-Leader (?)) | replication |
-| 06 | ★ | Sharding & Partitioning | sharding-partitioning |
-| 07 | ★ | ACID & Transactions | acid-transactions |
-| 08 | ★ | Isolation Levels | isolation-levels |
-| 09 | ★ | Optimistic vs Pessimistic Locking | optimistic-vs-pessimistic-locking |
-| 10 | ★ | Connection Pooling | connection-pooling |
-| 11 | ★ | N+1 Query Problem | n-plus-one-query-problem |
-| 12 | | B-tree vs LSM Storage | btree-vs-lsm-storage |
-| 13 | | Change Data Capture (CDC) | change-data-capture |
-| 14 | | Database Migrations | database-migrations |
-
-## 03 API Design & Communication (`api-design`, 14 topics, 11 MUST)
+## 01 API Design & Communication (`api-design`, 14 topics, 11 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
@@ -78,7 +43,60 @@ Conventions:
 | 13 | ★ | Request Validation & Error Handling | request-validation-error-handling |
 | 14 | | API Documentation (OpenAPI (?)) | api-documentation-openapi |
 
-## 04 Caching Architecture (`caching`, 11 topics, 5 MUST)
+## 02 Authentication & Security (`auth-security`, 12 topics, 8 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Authentication vs Authorization | authentication-vs-authorization |
+| 02 | ★ | Session vs JWT Authentication | session-vs-jwt |
+| 03 | ★ | OAuth 2.0 & OpenID Connect | oauth2-openid-connect |
+| 04 | | Refresh Tokens | refresh-tokens |
+| 05 | ★ | Role-Based Access Control (RBAC) | rbac |
+| 06 | | API Keys | api-keys |
+| 07 | ★ | Password Hashing (bcrypt, Argon2) | password-hashing |
+| 08 | ★ | HTTPS & TLS | https-tls |
+| 09 | | Encryption at Rest | encryption-at-rest |
+| 10 | ★ | SQL Injection | sql-injection |
+| 11 | ★ | XSS & CSRF | xss-csrf |
+| 12 | | Secrets Management | secrets-management |
+
+## 03 Database Design & Management (`database-design`, 14 topics, 10 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | SQL vs NoSQL | sql-vs-nosql |
+| 02 | | Data Modeling & Schema Design | data-modeling-schema-design |
+| 03 | ★ | Normalization vs Denormalization | normalization-vs-denormalization |
+| 04 | ★ | Indexing (B-tree, Composite, Covering (?)) | indexing |
+| 05 | ★ | Replication (Leader–Follower, Multi-Leader (?)) | replication |
+| 06 | ★ | Sharding & Partitioning | sharding-partitioning |
+| 07 | ★ | ACID & Transactions | acid-transactions |
+| 08 | ★ | Isolation Levels | isolation-levels |
+| 09 | ★ | Optimistic vs Pessimistic Locking | optimistic-vs-pessimistic-locking |
+| 10 | ★ | Connection Pooling | connection-pooling |
+| 11 | ★ | N+1 Query Problem | n-plus-one-query-problem |
+| 12 | | B-tree vs LSM Storage | btree-vs-lsm-storage |
+| 13 | | Change Data Capture (CDC) | change-data-capture |
+| 14 | | Database Migrations | database-migrations |
+
+## 04 Backend Architecture (`backend-architecture`, 12 topics, 4 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Monolith vs Microservices | monolith-vs-microservices |
+| 02 | | Modular Monolith | modular-monolith |
+| 03 | ★ | API Gateway | api-gateway |
+| 04 | | Backend for Frontend (BFF) | backend-for-frontend |
+| 05 | ★ | Service Discovery | service-discovery |
+| 06 | | Service Mesh | service-mesh |
+| 07 | ★ | Event-Driven Architecture | event-driven-architecture |
+| 08 | | Layered Architecture | layered-architecture |
+| 09 | | Clean / Hexagonal Architecture | clean-hexagonal-architecture |
+| 10 | | Domain-Driven Design (DDD) | domain-driven-design |
+| 11 | | Multi-Tenant Architecture | multi-tenant-architecture |
+| 12 | | Serverless (AWS Lambda) | serverless |
+
+## 05 Caching Architecture (`caching`, 11 topics, 5 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
@@ -94,7 +112,7 @@ Conventions:
 | 10 | | Cache Consistency | cache-consistency |
 | 11 | | Redis vs Memcached | redis-vs-memcached |
 
-## 05 Distributed Systems & Scalability (`distributed-systems`, 12 topics, 9 MUST)
+## 06 Distributed Systems & Scalability (`distributed-systems`, 12 topics, 9 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
@@ -111,7 +129,7 @@ Conventions:
 | 11 | ★ | Unique ID Generation (Snowflake, UUID (?)) | unique-id-generation |
 | 12 | | Fault Tolerance & Failover | fault-tolerance-failover |
 
-## 06 Message Queues & Event-Driven Systems (`messaging`, 13 topics, 8 MUST)
+## 07 Message Queues & Event-Driven Systems (`messaging`, 13 topics, 8 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
@@ -128,23 +146,6 @@ Conventions:
 | 11 | ★ | CQRS | cqrs |
 | 12 | | Stream Processing | stream-processing |
 | 13 | | Backpressure | backpressure |
-
-## 07 Authentication & Security (`auth-security`, 12 topics, 8 MUST)
-
-| # | ★ | Topic | Slug |
-|---|---|-------|------|
-| 01 | ★ | Authentication vs Authorization | authentication-vs-authorization |
-| 02 | ★ | Session vs JWT Authentication | session-vs-jwt |
-| 03 | ★ | OAuth 2.0 & OpenID Connect | oauth2-openid-connect |
-| 04 | | Refresh Tokens | refresh-tokens |
-| 05 | ★ | Role-Based Access Control (RBAC) | rbac |
-| 06 | | API Keys | api-keys |
-| 07 | ★ | Password Hashing (bcrypt, Argon2) | password-hashing |
-| 08 | ★ | HTTPS & TLS | https-tls |
-| 09 | | Encryption at Rest | encryption-at-rest |
-| 10 | ★ | SQL Injection | sql-injection |
-| 11 | ★ | XSS & CSRF | xss-csrf |
-| 12 | | Secrets Management | secrets-management |
 
 ## 08 Performance & Reliability (`performance-reliability`, 12 topics, 4 MUST)
 
