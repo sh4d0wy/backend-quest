@@ -255,3 +255,38 @@ Immutable images built once and promoted (never rebuilt per environment), enviro
 - Argo Rollouts docs, "BlueGreen strategy".
 - Pramod Sadalage and Martin Fowler, "Evolutionary Database Design" and the "ParallelChange" (expand/contract) entry.
 - Kubernetes docs, "Deployments" and "Service" (selectors, endpoint propagation, termination of Pods).
+
+## Hands-on practice
+
+Run two versions of a Node.js app side by side behind nginx and switch traffic from blue to green with a single reload, gated by a health check, then roll back instantly. This exercises the chapter's core idea: the idle environment is fully deployed and verified before the router flips.
+
+### Setup
+
+Docker with the compose plugin and Node.js 24.
+
+```bash
+docker compose version
+mkdir bluegreen && cd bluegreen && mkdir blue green nginx
+```
+
+### Steps
+
+1. In `blue/server.js` and `green/server.js` write a tiny `http` server that answers `/` with `{"version":"blue"}` (or `green`) and `/healthz` with 200. Use the same Dockerfile for both, passing `VERSION` as an env var.
+2. In `docker-compose.yml` define services `blue`, `green` and `nginx` (image `nginx:alpine`, port `8080:80`, mounting `./nginx/active.conf` at `/etc/nginx/conf.d/active.conf`).
+3. Write `nginx/active.conf` with an `upstream app { server blue:3000; }` and a `server` block that proxies to `app`.
+4. Start everything and loop requests in a second terminal: `while true; do curl -s localhost:8080; echo; sleep 0.2; done`.
+5. Write `switch.sh` that curls green's `/healthz` first, aborts if it fails, otherwise rewrites `active.conf` to point at `green`, runs `docker compose exec nginx nginx -t` and then `nginx -s reload`.
+6. Run `switch.sh` while the request loop is running. Then switch back to blue to simulate a rollback.
+7. Break green (make `/healthz` return 500) and confirm that `switch.sh` refuses to switch.
+
+### Done when
+
+- [ ] The request loop shows `blue`, then `green` after the switch, with no failed requests in between.
+- [ ] Rolling back restores `blue` in under a few seconds with a single script run.
+- [ ] With green unhealthy, `switch.sh` exits non-zero and traffic stays on blue.
+- [ ] `nginx -t` runs before every reload.
+
+### Stretch
+
+- Add a shared Postgres container and write an expand/contract migration where both versions work against the same schema.
+- Add a smoke-test step to `switch.sh` that hits a real endpoint on green through a separate test port.

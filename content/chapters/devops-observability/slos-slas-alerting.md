@@ -197,3 +197,36 @@ Alert on symptoms, use burn-rate windows rather than raw thresholds, group and d
 - Google, *Site Reliability Engineering*, chapters on SLOs and "Being On-Call"; *The Site Reliability Workbook*, "Alerting on SLOs".
 - Prometheus Alertmanager documentation (grouping, inhibition, routing).
 - Related chapters: [logging, metrics and tracing](/chapters/logging-metrics-tracing), [health checks](/chapters/health-checks), [disaster recovery](/chapters/disaster-recovery), [load testing](/chapters/load-testing).
+
+## Hands-on practice
+
+Turn a request log into SLIs, an SLO and an error budget, then implement multi-window burn-rate alerting in Node.js and see when it pages. This exercises the chapter's core idea: alert on how fast you are consuming the error budget, not on raw error spikes.
+
+### Setup
+
+```bash
+node --version   # v24.x
+mkdir slo-lab && cd slo-lab && npm init -y
+```
+
+### Steps
+
+1. Write `gen.js` that creates a synthetic 30-day log of requests, one record per minute with `total`, `errors` and `slowOver300ms` counts. Use about 1,000 requests per minute, a baseline error rate of 0.05%, and inject two incidents: a 10-minute outage at 50% errors on day 12, and a slow leak at 0.5% errors for 6 hours on day 20.
+2. Define two SLIs in `slo.js`: availability (non-5xx / total) and latency (requests under 300 ms / total).
+3. Set the SLO at 99.9% over 30 days. Compute the error budget in requests and the share consumed so far.
+4. Compute burn rate for any window as `windowErrorRate / (1 - SLO)`.
+5. Implement the pair of alerts: page when burn rate over 1 hour is above 14.4 AND over 5 minutes is above 14.4. Open a ticket when the 6 hour burn rate is above 1 and the 30 minute is above 1. Replay the log minute by minute and print when each alert would fire.
+6. Compare with a naive alert, "error rate above 1% for 1 minute", and count its pages.
+7. Write `SLO.md` with the SLI definitions, SLO target, budget policy (what you do when the budget is exhausted) and a one-line owner for each alert.
+
+### Done when
+
+- [ ] The script prints the remaining error budget for the 30 days as a percentage.
+- [ ] The day-12 outage pages within a few minutes and clears soon after it ends.
+- [ ] The slow leak on day 20 raises a ticket but not a page.
+- [ ] You can explain why the 5-minute window is paired with the 1-hour window (fast reset after recovery).
+
+### Stretch
+
+- Translate the burn-rate rule into a Prometheus alerting rule expression.
+- Add a latency SLO and see which incident each SLI catches.

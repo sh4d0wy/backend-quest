@@ -241,3 +241,36 @@ Argo Rollouts and Flagger, driving weights on a service mesh, ingress or Gateway
 - Netflix Tech Blog, "Automated Canary Analysis at Netflix with Kayenta".
 - Argo Rollouts and Flagger documentation (canary strategy, analysis templates).
 - Jez Humble and David Farley, *Continuous Delivery*, chapter 10.
+
+## Hands-on practice
+
+Build a weighted router in Node.js that sends a small share of users to a buggy v2, then write an automated canary analysis that detects the regression and rolls back. This exercises the chapter's core idea: expose a small slice, compare its metrics with the baseline, and promote or abort on evidence.
+
+### Setup
+
+```bash
+node --version   # v24.x
+mkdir canary-lab && cd canary-lab && npm init -y
+```
+
+### Steps
+
+1. Create `v1.js` (port 4001) and `v2.js` (port 4002) as `http` servers. v1 returns 200 always; v2 returns 500 for 15% of requests and adds 100 ms latency.
+2. Create `router.js` (port 4000) that proxies requests to v1 or v2. Pick the version by hashing the `x-user-id` header into 100 buckets, so `bucket < canaryPercent` goes to v2 and a user stays on the same version (sticky).
+3. Record per-version request count, error count and p95 latency in memory, and expose them at `/stats`.
+4. Write `load.js` that sends 2,000 requests with 500 distinct user ids and prints the observed split.
+5. Write `analyze.js` that reads `/stats` and applies a rule: abort if the canary error rate exceeds the baseline by more than 2 percentage points, or if its p95 is more than 1.5x the baseline. Otherwise print "promote".
+6. Drive a rollout loop: 5%, 25%, 50%, 100%. At each step set `canaryPercent` via `POST /config`, run load, analyze, and either continue or reset to 0.
+7. Run the loop once with the buggy v2 (it should abort at 5%) and once after fixing v2 (it should reach 100%).
+
+### Done when
+
+- [ ] At `canaryPercent = 5`, roughly 5% of distinct users reach v2, and each user always reaches the same version.
+- [ ] The buggy v2 is aborted at the first step and the router sends 0% to it afterwards.
+- [ ] The fixed v2 is promoted through all four steps.
+- [ ] You can explain why 5% of 2,000 requests gives enough samples for a 15% error rate but not for a 0.5% one.
+
+### Stretch
+
+- Replace the fixed thresholds with a two-proportion z-test.
+- Add a header override (`x-canary: always`) so testers can pin themselves to v2.

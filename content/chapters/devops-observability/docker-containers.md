@@ -261,3 +261,48 @@ It is isolated but not a security boundary as strong as a VM. A kernel vulnerabi
 - OCI image and runtime specifications.
 - Liz Rice, *Container Security* (O'Reilly).
 - Related chapters: [Kubernetes basics](/chapters/kubernetes-basics), [CI/CD pipelines](/chapters/ci-cd-pipelines), [graceful shutdown](/chapters/graceful-shutdown), [serverless](/chapters/serverless), [infrastructure as code](/chapters/infrastructure-as-code).
+
+## Hands-on practice
+
+Containerize a small Node.js HTTP service the production way: multi-stage build, non-root user, small image, health check and clean SIGTERM handling. This exercises the chapter's core idea: an image is an immutable, layered artifact, and a well-built one is small, cache-friendly and safe.
+
+### Setup
+
+```bash
+docker --version
+node --version   # v24.x
+mkdir docker-lab && cd docker-lab && npm init -y && npm i express
+```
+
+### Steps
+
+1. Write `server.js` using `express` with `GET /` and `GET /healthz`. On `SIGTERM` call `server.close()` and exit 0.
+2. Write a naive single-stage `Dockerfile` (`FROM node:24`, `COPY . .`, `RUN npm install`, `CMD ["node","server.js"]`). Build it and record its size with `docker image ls`.
+3. Add a `.dockerignore` with `node_modules`, `.git` and `*.log`.
+4. Rewrite the Dockerfile as multi-stage skeleton:
+
+```dockerfile
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+FROM node:24-alpine
+# ... copy node_modules from deps, then source, switch to USER node
+```
+
+5. Order the layers so that editing `server.js` does not re-run `npm ci`. Confirm by rebuilding and reading the `CACHED` lines.
+6. Add `HEALTHCHECK` using `wget -qO- http://localhost:3000/healthz` and `USER node`.
+7. Run it with `docker run -d --name app -p 3000:3000 --read-only --memory 128m <image>`. Then `docker stop app` and time it.
+
+### Done when
+
+- [ ] The final image is under 150 MB (compare with the naive one).
+- [ ] `docker exec app id` shows a non-root uid.
+- [ ] Changing only `server.js` rebuilds without re-running `npm ci`.
+- [ ] `docker stop` returns in well under 10 seconds (no SIGKILL fallback), and `docker ps` shows `healthy`.
+
+### Stretch
+
+- Scan the image with `docker scout quick view` or `trivy image` and fix one finding.
+- Pin the base image by digest and explain the trade-off.

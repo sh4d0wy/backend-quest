@@ -250,3 +250,46 @@ Git is the source of truth for desired state, and a controller in the cluster (A
 - AWS CloudFormation and CDK developer guides.
 - Weaveworks / OpenGitOps principles; Argo CD and Flux documentation.
 - Martin Fowler, "InfrastructureAsCode" and "ImmutableServer" bliki entries.
+
+## Hands-on practice
+
+Use Terraform (or OpenTofu) with the `local` provider to manage files declaratively, and practice the plan/apply cycle, state, drift and an import. No cloud account is needed, but every concept in the chapter shows up. This exercises the idea that infrastructure is described in code, planned before it changes, and tracked in state.
+
+### Setup
+
+Install one of Terraform or OpenTofu (for example `brew install opentofu` or `brew install terraform`), then:
+
+```bash
+tofu version   # or: terraform version
+mkdir iac-lab && cd iac-lab
+```
+
+### Steps
+
+1. Write `main.tf` with the `hashicorp/local` provider and a `variable "env"` (default `dev`). Add a `local_file` resource that writes `out/${var.env}/config.json` containing a port number.
+
+```hcl
+resource "local_file" "config" {
+  filename = "out/${var.env}/config.json"
+  content  = jsonencode({ port = 8080 })
+}
+```
+
+2. Run `init`, then `plan`, and read the `+ create` output before running `apply`.
+3. Run `plan` again and confirm "No changes". Change the port to 9090 and read the in-place update or replace marker in the plan.
+4. Create drift: edit `out/dev/config.json` by hand, then run `plan` and observe that Terraform wants to revert it.
+5. Use `-var env=prod` with a separate workspace (`workspace new prod`) so dev and prod have separate state. Check `ls terraform.tfstate.d`.
+6. Create a file `out/legacy.txt` by hand and bring it under management with an `import` block or `import` command. Confirm `plan` shows no changes.
+7. Remove a resource block, run `plan`, and read the `- destroy` line before applying. Add `lifecycle { prevent_destroy = true }` and see the plan fail.
+
+### Done when
+
+- [ ] A second `plan` with no code change reports no changes (idempotent).
+- [ ] You can show drift in a plan and fix it with `apply`.
+- [ ] Dev and prod each have a separate state file and output directory.
+- [ ] You can explain why `terraform.tfstate` must not be committed and where you would store it for a team (remote backend with locking).
+
+### Stretch
+
+- Extract the file resource into a `modules/app-config` module and call it twice.
+- Add `.gitignore` entries and a pre-commit step running `fmt -check` and `validate`.

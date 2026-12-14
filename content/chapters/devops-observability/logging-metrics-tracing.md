@@ -316,3 +316,43 @@ Do log structured events with identifiers, outcome and timing, at a sensible lev
 - Cindy Sridharan, *Distributed Systems Observability* (O'Reilly, free ebook).
 - W3C Trace Context specification.
 - Related chapters: [SLOs, SLAs & alerting](/chapters/slos-slas-alerting), [latency percentiles](/chapters/latency-percentiles), [health checks](/chapters/health-checks), [service mesh](/chapters/service-mesh).
+
+## Hands-on practice
+
+Instrument two small Node.js services so a single request can be followed through logs, metrics and a propagated trace id. You will emit structured JSON logs with a correlation id, expose a Prometheus histogram, and see the metrics in Prometheus. This exercises the chapter's core idea: the three pillars answer different questions and are joined by shared identifiers.
+
+### Setup
+
+```bash
+node --version   # v24.x
+docker --version
+mkdir obs-lab && cd obs-lab && npm init -y && npm i prom-client
+```
+
+### Steps
+
+1. Create `gateway.js` (port 3000) and `orders.js` (port 3001) using `node:http`. The gateway calls the orders service with `fetch` and returns the result.
+2. In the gateway, read the `traceparent` header or generate one (`00-<32 hex>-<16 hex>-01`). Forward it on the outgoing call. In orders, reuse the same trace id with a new span id.
+3. Write a `log(level, msg, fields)` helper printing one JSON line to stdout with `ts`, `level`, `service`, `traceId`, `route`, `status` and `durationMs`. Make orders fail randomly 10% of the time and log the error.
+4. Add `prom-client` to both services: an `http_request_duration_seconds` histogram with labels `route` and `status` (never a user or trace id as a label), and expose `/metrics`.
+5. Run Prometheus with a `prometheus.yml` that scrapes `host.docker.internal:3000` and `:3001`:
+
+```bash
+docker run -p 9090:9090 -v "$PWD/prometheus.yml:/etc/prometheus/prometheus.yml" prom/prometheus
+```
+
+6. Generate load with `for i in $(seq 200); do curl -s localhost:3000/order >/dev/null; done`.
+7. In Prometheus run `histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))` and a 5xx ratio query.
+8. Pick one failed request: find its `traceId` in the gateway log, then `grep` the same id in the orders log.
+
+### Done when
+
+- [ ] Both services print one valid JSON object per line, and `jq` can filter by `traceId`.
+- [ ] Prometheus shows both targets `UP` and returns a p95 per route.
+- [ ] You can follow one failing request across the two logs using only its trace id.
+- [ ] No metric label has unbounded cardinality (check `/metrics` for the label set).
+
+### Stretch
+
+- Replace the manual `traceparent` code with the OpenTelemetry Node SDK and send spans to Jaeger (`jaegertracing/all-in-one`).
+- Add the trace id as an exemplar on the histogram.

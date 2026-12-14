@@ -211,3 +211,36 @@ The client can read and modify its own state. Enforce authorization on the serve
 - Uber Engineering, "Piranha: Reducing Feature Flag Debt at Uber".
 - SEC filing and write-ups on the Knight Capital incident (for example Doug Seven's "Knightmare: A DevOps Cautionary Tale").
 - Jez Humble and David Farley, *Continuous Delivery* (deployment pipeline and release strategies).
+
+## Hands-on practice
+
+Implement a small feature-flag evaluator in Node.js with percentage rollout, user targeting and a kill switch, driven by a JSON file that reloads without a restart. This exercises the chapter's core idea: deploy code dark, then control exposure at runtime with deterministic evaluation.
+
+### Setup
+
+```bash
+node --version   # v24.x
+mkdir flags-lab && cd flags-lab && npm init -y
+```
+
+### Steps
+
+1. Create `flags.json` with a flag `new-checkout`: `{ "enabled": true, "rollout": 20, "allow": ["user-qa-1"], "deny": [] }` and a flag `fast-search` with `rollout: 100`.
+2. Write `flags.js` exporting `isEnabled(flagName, userId)`. Order of checks: missing flag returns `false`, `enabled: false` (kill switch) returns `false`, `deny` returns `false`, `allow` returns `true`, then the rollout.
+3. For the rollout compute `bucket = hash(flagName + ":" + userId) % 100` using `node:crypto` (for example the first 4 bytes of a sha1 digest) and return `bucket < rollout`. Including the flag name keeps buckets independent between flags.
+4. Use `fs.watch` (or poll every 2 seconds) to reload `flags.json`. Keep the old config if the new file fails to parse.
+5. Write `check.js` that evaluates 10,000 synthetic user ids and prints the enabled percentage per flag.
+6. Raise the rollout from 20 to 40 while a loop evaluates one user id. Confirm that users enabled at 20% stay enabled at 40%.
+7. Flip `enabled` to `false` and confirm all evaluations change within your reload interval.
+
+### Done when
+
+- [ ] The measured share at `rollout: 20` is within about 1.5 points of 20%.
+- [ ] A given user always gets the same answer for the same config, and raising the percentage never switches an enabled user off.
+- [ ] A malformed `flags.json` is logged and ignored instead of crashing or disabling every flag.
+- [ ] The kill switch takes effect without a process restart.
+
+### Stretch
+
+- Log every evaluation as a structured line including flag, user and reason, then sample it to 1%.
+- Add a `removeAfter` date to each flag and a script that fails CI when a flag is overdue.

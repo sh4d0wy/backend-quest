@@ -258,3 +258,39 @@ The four DORA metrics: deployment frequency, lead time for changes, change failu
 - GitHub Actions, GitLab CI and Jenkins documentation (pipeline as code, caching, OIDC).
 - Google SRE Workbook, chapter "Canarying Releases".
 - Related chapters: [Docker and containers](/chapters/docker-containers), [Kubernetes basics](/chapters/kubernetes-basics), [blue-green deployment](/chapters/blue-green-deployment), [canary releases](/chapters/canary-releases), [feature flags](/chapters/feature-flags), [infrastructure as code](/chapters/infrastructure-as-code), [logging, metrics and tracing](/chapters/logging-metrics-tracing).
+
+## Hands-on practice
+
+Write a GitHub Actions pipeline for a small Node.js service and run it locally with `act`, so you see the stages, the fail-fast behavior and the artifact flow without pushing anything. This exercises the chapter's core idea: a pipeline is code that turns every commit into a tested, versioned artifact.
+
+### Setup
+
+Docker running, Node.js 24, and the `act` runner (one of):
+
+```bash
+brew install act                 # macOS / Linuxbrew
+gh extension install nektos/act  # or via the GitHub CLI
+mkdir pipeline-lab && cd pipeline-lab && git init && npm init -y
+```
+
+### Steps
+
+1. Add `index.js` exporting an `add(a, b)` function and `test/add.test.js` using the built-in `node:test` runner. Set `"test": "node --test"` in `package.json`.
+2. Create `.github/workflows/ci.yml` with `on: [push, pull_request]` and jobs `lint-and-test`, `build` (needs `lint-and-test`) and `deploy` (needs `build`, only when `github.ref == 'refs/heads/main'`).
+3. In `lint-and-test` use `actions/checkout`, `actions/setup-node` with `node-version: 24` and `cache: npm`, then `npm ci` and `npm test`.
+4. In `build` write the commit SHA to `dist/version.txt` and upload `dist/` with `actions/upload-artifact`. In `deploy` download it and echo the version.
+5. Run `act push` and read the output. Then break a test on purpose and run it again to see `build` and `deploy` skipped.
+6. Add a `concurrency` group that cancels in-progress runs on the same ref, and a `timeout-minutes: 10` on each job.
+7. Add a matrix over Node 22 and 24 to `lint-and-test` and compare the job list.
+
+### Done when
+
+- [ ] `act push` runs the three jobs in order and prints the SHA in `deploy`.
+- [ ] A failing test stops the pipeline before `build`.
+- [ ] The cache step reports a hit on the second run.
+- [ ] No secret or token is hard-coded in the workflow file.
+
+### Stretch
+
+- Add a job that builds a Docker image tagged with the SHA (see [Docker and containers](/chapters/docker-containers)).
+- Add a manual-approval environment gate before `deploy` and note which part `act` cannot simulate.

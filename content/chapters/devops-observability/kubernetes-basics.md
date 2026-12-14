@@ -251,3 +251,40 @@ For a small team with a few services, a PaaS or managed container service (Cloud
 - Kelsey Hightower, *Kubernetes the Hard Way* for a bottom-up understanding.
 - *Kubernetes Up and Running* (Burns, Beda, Hightower).
 - Related chapters: [Docker and containers](/chapters/docker-containers), [autoscaling](/chapters/autoscaling), [health checks](/chapters/health-checks), [CI/CD pipelines](/chapters/ci-cd-pipelines), [canary releases](/chapters/canary-releases).
+
+## Hands-on practice
+
+Run a local Kubernetes cluster with kind, deploy a Node.js service with probes and resource limits, then watch Kubernetes heal it, roll it out and roll it back. This exercises the chapter's core idea: you declare desired state and controllers continuously reconcile reality towards it.
+
+### Setup
+
+Docker, plus kind and kubectl:
+
+```bash
+brew install kind kubectl     # or use the install docs for your OS
+kind create cluster --name lab
+kubectl get nodes
+```
+
+### Steps
+
+1. Write a tiny Node.js server with `/` returning `{"version":"1"}`, `/healthz` and `/ready`, and a Dockerfile. Build it as `demo:1` and load it with `kind load docker-image demo:1 --name lab`.
+2. Write `deployment.yaml` with `replicas: 3`, `image: demo:1`, `imagePullPolicy: IfNotPresent`, requests/limits (`cpu: 100m`, `memory: 128Mi`), and `readinessProbe` and `livenessProbe` on those paths.
+3. Write `service.yaml` (ClusterIP, port 80 to 3000). Apply both and run `kubectl get pods -w`.
+4. Reach the service with `kubectl port-forward svc/demo 8080:80` and `curl localhost:8080`.
+5. Delete one pod with `kubectl delete pod <name>` and watch the ReplicaSet recreate it.
+6. Change the code to return version 2, build `demo:2`, load it, and run `kubectl set image deployment/demo demo=demo:2`. Watch with `kubectl rollout status deployment/demo`.
+7. Break the new version (make `/ready` return 500), roll out `demo:3`, and observe that the rollout stalls without taking down the healthy Pods. Recover with `kubectl rollout undo deployment/demo`.
+8. Inspect with `kubectl describe pod` and `kubectl logs` to find the failed probe events.
+
+### Done when
+
+- [ ] `kubectl get pods` shows 3 Ready replicas and a deleted pod is replaced within seconds.
+- [ ] During the `demo:2` rollout, `curl` in a loop never fails.
+- [ ] The broken `demo:3` rollout leaves old Pods serving, and `rollout undo` restores version 2.
+- [ ] You can point at the event that says a readiness probe failed.
+
+### Stretch
+
+- Add a `maxUnavailable: 0` / `maxSurge: 1` strategy and compare the rollout.
+- Set a memory limit of 16Mi and trigger an `OOMKilled` restart with a memory-hungry endpoint.

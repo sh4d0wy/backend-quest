@@ -224,3 +224,36 @@ Regular game days with real traffic shifts, tested failback, static stability (n
 - Corbett et al., "Spanner: Google's Globally-Distributed Database" (OSDI 2012).
 - Netflix Tech Blog, "Active-Active for Multi-Regional Resiliency" and "Chaos Engineering".
 - Google, *Site Reliability Engineering*, chapters on managing critical state and handling overload.
+
+## Hands-on practice
+
+Simulate two regions in Node.js with asynchronous replication, then fail over and measure what you lose. You will see replication lag, data loss at failover (RPO) and write conflicts first hand, and write a short failover runbook. This exercises the chapter's core idea: cross-region distance makes data the hard part, and every topology is a trade between latency, consistency and recovery.
+
+### Setup
+
+```bash
+node --version   # v24.x
+mkdir region-sim && cd region-sim && npm init -y
+```
+
+### Steps
+
+1. Create `sim.js` with two in-memory key-value stores, `eu` and `us`, and a `replicate(from, to)` function that delivers each write after a configurable delay (start with 200 ms).
+2. Implement active-passive: all writes go to `eu`, which replicates asynchronously to `us`. Write 1,000 items at 10 per second.
+3. Kill `eu` at a random moment (stop accepting writes and stop replicating). Promote `us`, then count how many acknowledged writes are missing there. That count is your measured RPO.
+4. Repeat with delays of 50 ms, 200 ms and 1,000 ms and tabulate lost writes.
+5. Switch to active-active: both regions accept writes and replicate to each other. Have both write the same key within the lag window.
+6. Resolve conflicts first with last-write-wins on timestamp. Skew the `us` clock by 500 ms and show an older write winning. Then try a version vector or a CRDT counter for a `likes` key and compare.
+7. Write `RUNBOOK.md`: failover trigger, who decides, how to promote, how to fail back, the RPO and RTO you measured, and how you would prevent split brain.
+
+### Done when
+
+- [ ] The table shows lost writes growing with replication delay.
+- [ ] You have a demonstrated case where last-write-wins with clock skew drops the newer write.
+- [ ] The counter (CRDT) converges to the same value in both regions after concurrent updates.
+- [ ] `RUNBOOK.md` states a numeric RPO and RTO and a rule for avoiding two primaries.
+
+### Stretch
+
+- Add synchronous replication to a second region and measure the added write latency per request.
+- Model a regional DNS failover with a 60 second TTL and compute the real recovery time.

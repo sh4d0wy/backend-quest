@@ -189,3 +189,36 @@ Cold start latency on the first request and the loss of warm caches and connecti
 - Kubernetes docs: Horizontal Pod Autoscaling (algorithm details and `behavior`), Cluster Autoscaler, KEDA.
 - AWS docs: EC2 Auto Scaling target tracking and predictive scaling.
 - Related chapters: [Kubernetes basics](/chapters/kubernetes-basics), [load balancing](/chapters/load-balancing), [SLOs and alerting](/chapters/slos-slas-alerting), [backpressure](/chapters/backpressure).
+
+## Hands-on practice
+
+Build a small Node.js simulation of a target-tracking autoscaler and watch it react to a traffic spike. You will implement the Kubernetes HPA formula, then add a cooldown and a scale-down stabilization window to stop flapping. This exercises the chapter's core idea: scaling on a utilization metric against a target, with asymmetric (fast up, slow down) policies.
+
+### Setup
+
+```bash
+node --version   # v24.x
+mkdir autoscale-sim && cd autoscale-sim && npm init -y
+```
+
+### Steps
+
+1. Create `sim.js` that advances in 10-second ticks. Model each replica as handling 100 requests per second, and feed it a load curve: 200 rps for 20 ticks, a spike to 1200 rps for 30 ticks, then back to 200 rps for 60 ticks.
+2. Each tick compute `utilization = load / (replicas * 100)` and print `tick, load, replicas, utilization`.
+3. Implement the HPA rule: `desired = ceil(replicas * utilization / target)` with `target = 0.6`, clamped to `minReplicas = 2` and `maxReplicas = 20`.
+4. Add a startup delay: a newly created replica serves no traffic for 3 ticks. Observe the overload that happens during the delay.
+5. Run with no stabilization and with a noisy load (add random jitter of +/-30%). Count how many times `replicas` changes direction.
+6. Add a scale-down stabilization window: scale down only to the highest `desired` seen in the last 30 ticks, while scale up stays immediate. Re-run and compare the number of direction changes.
+7. Write three sentences in `NOTES.md` on why scale-down is slower than scale-up and what you would set `minReplicas` to.
+
+### Done when
+
+- [ ] During the spike the replica count rises to roughly `ceil(1200 / (100 * 0.6)) = 20` (clamped by max) and never exceeds `maxReplicas`.
+- [ ] The log shows utilization above 1.0 during the startup delay.
+- [ ] With jittery load, the stabilization window cuts direction changes by at least half compared with no window.
+- [ ] After the spike ends, replicas return to `minReplicas` only after the window has elapsed.
+
+### Stretch
+
+- Add a predictive pre-scale: scale up 5 ticks before a known scheduled spike.
+- Replace CPU with queue depth per replica as the metric and compare behavior.
