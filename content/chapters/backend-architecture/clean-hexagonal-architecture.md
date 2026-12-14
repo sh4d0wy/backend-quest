@@ -231,3 +231,36 @@ For CRUD-heavy or short-lived services with little domain logic, a prototype, or
 - Netflix Technology Blog, "Ready for changes with Hexagonal Architecture" (2020).
 - Vaughn Vernon, *Implementing Domain-Driven Design* (2013), chapter on architecture.
 - Tom Hombergs, *Get Your Hands Dirty on Clean Architecture* (2019).
+
+## Hands-on practice
+
+Implement one use case (`PlaceOrder`) in hexagonal style, then swap its storage adapter without touching the domain or use case. This exercises dependency inversion: ports are owned by the core, adapters depend on them.
+
+### Setup
+
+```bash
+mkdir hex-lab && cd hex-lab && npm init -y >/dev/null && node --version   # Node.js 24
+mkdir -p src/domain src/app src/adapters test
+```
+
+### Steps
+
+1. In `src/domain/order.js`, write an `Order` entity with an invariant (for example: at least one line, total never negative) and no imports at all.
+2. In `src/app/place-order.js`, write `placeOrder({ orderRepo, clock, ids })` returning an async function that builds the order and saves it through `orderRepo.save(order)`. The ports are just the shapes you document in a comment.
+3. In `src/adapters/memory-repo.js`, implement the port with a `Map`. In `src/adapters/file-repo.js`, implement it with JSON on disk (`node:fs/promises`).
+4. Add a driving adapter `src/adapters/http.js` using `node:http` that parses `POST /orders` and calls the use case.
+5. Write `test/place-order.test.js` with `node:test` that runs the use case with the in-memory repo and a fake clock. No HTTP, no disk.
+6. Wire everything in one composition root file `src/main.js`. Switch between memory and file repos by an env var.
+7. Check the dependency direction: `grep -rn "adapters" src/domain src/app` must print nothing.
+
+### Done when
+
+- [ ] The use case tests run with no server, no files and no network.
+- [ ] Swapping the repo adapter changes only `main.js`.
+- [ ] The grep in step 7 finds no import from the core into adapters.
+- [ ] Violating the invariant is rejected in the domain, not in the HTTP layer.
+
+### Stretch
+
+- Add a `pg`-backed adapter with Postgres and run the same adapter contract tests against memory and Postgres.
+- Add an ESLint `no-restricted-imports` (or a small script) that fails the build on core-to-adapter imports.

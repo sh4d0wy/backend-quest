@@ -316,3 +316,35 @@ Find what each needs from the other. Often one direction is only "tell me when X
 - Kamil Grzybek, "Modular Monolith: A Primer" and the `modular-monolith-with-ddd` repository.
 - Simon Brown, "Modular Monoliths" (talk), on package-by-component and enforced encapsulation.
 - Sam Newman, *Monolith to Microservices* (2019), chapter on the modular monolith and decomposition.
+
+## Hands-on practice
+
+Build a two-module monolith (`billing` and `catalog`) where each module exposes only a public API file and has its own data, then enforce the boundary with an automated check that fails when a module reaches into another's internals.
+
+### Setup
+
+```bash
+mkdir modmono-lab && cd modmono-lab && npm init -y >/dev/null && node --version   # Node.js 24
+mkdir -p src/modules/billing/internal src/modules/catalog/internal scripts
+```
+
+### Steps
+
+1. In each module, put implementation in `internal/` and expose only `index.js` (for example `getPrice(sku)` from catalog and `createInvoice(orderLines)` from billing).
+2. Give each module its own store (separate `Map` or its own JSON file) so billing never reads catalog's data directly; it calls `catalog.getPrice`.
+3. Write `scripts/check-boundaries.js`: walk `src/`, read each file's `import`/`require` lines, and exit 1 if a file in module A imports `modules/B/internal/...`.
+4. Prove the check works: add a forbidden import, run it, watch it fail, then remove it.
+5. Replace the direct call `billing -> catalog` with an in-process event (`OrderPriced`) for one flow and note the coupling difference.
+6. Add `node --test` tests per module that use only its public API.
+7. Write a short note on how you would extract `billing` into its own service: which calls become network calls and which data would move.
+
+### Done when
+
+- [ ] `node scripts/check-boundaries.js` passes on clean code and fails on an internal import.
+- [ ] No module reads another module's storage.
+- [ ] Module tests exercise only `index.js`.
+- [ ] Your extraction note lists the exact calls that would cross the network.
+
+### Stretch
+
+- Run the check in a git pre-commit hook or an npm `pretest` script.

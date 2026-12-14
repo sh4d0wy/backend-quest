@@ -249,3 +249,42 @@ RLS is enforced by the database for every query on the table, including ones fro
 - Microsoft Azure Architecture Center, "Multitenant SaaS database tenancy patterns" and "Architect multitenant solutions on Azure".
 - Shopify Engineering, "A Pods Architecture To Allow Shopify To Scale" (2018).
 - Martin Kleppmann, *Designing Data-Intensive Applications* (2017), chapter on partitioning.
+
+## Hands-on practice
+
+Prove tenant isolation with Postgres Row-Level Security. Build a shared-schema multi-tenant table, show a cross-tenant leak from a buggy query, then close it with an RLS policy driven by a per-request tenant setting.
+
+### Setup
+
+```bash
+docker run -d --name pg-mt -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg-mt psql -U postgres
+```
+
+For the Node part: `mkdir mt-lab && cd mt-lab && npm init -y && npm i pg`.
+
+### Steps
+
+1. Create the table and data:
+   ```sql
+   CREATE TABLE invoices (id serial PRIMARY KEY, tenant_id int NOT NULL, amount int NOT NULL);
+   INSERT INTO invoices (tenant_id, amount) VALUES (1,100),(1,200),(2,999);
+   ```
+2. Create a non-superuser role `app` (`CREATE ROLE app LOGIN PASSWORD 'pw';` plus `GRANT` on the table and sequence). Superusers bypass RLS, so test as `app`.
+3. Show the bug: `SELECT * FROM invoices;` as `app` returns every tenant's rows.
+4. Enable RLS: `ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;` and `CREATE POLICY tenant_isolation ON invoices USING (tenant_id = current_setting('app.tenant_id')::int);`.
+5. In psql as `app`, run `SET app.tenant_id = 1;` then the same select. Confirm only tenant 1 rows appear, and that an `INSERT` for tenant 2 is rejected (add `WITH CHECK`).
+6. In Node, write `withTenant(tenantId, fn)` that takes a pool client, runs `BEGIN`, `SELECT set_config('app.tenant_id', $1, true)`, calls `fn(client)`, then `COMMIT` and releases the client.
+7. Run two concurrent `withTenant` calls for different tenants against the same pool and check there is no leakage between them.
+
+### Done when
+
+- [ ] Before RLS, `app` sees all rows; after, only its tenant's rows.
+- [ ] An insert with a foreign `tenant_id` fails.
+- [ ] `withTenant` uses transaction-local settings, so a reused pooled connection never carries over a previous tenant.
+- [ ] A query with no tenant set returns an error or zero rows, never everything.
+
+### Stretch
+
+- Add a composite index `(tenant_id, id)` and compare `EXPLAIN` with and without it.
+- Add a per-tenant rate limiter to contain a noisy neighbour.

@@ -245,3 +245,35 @@ Do not use a single big transaction. Aggregate A commits and emits a domain even
 - Alberto Brandolini, *Introducing EventStorming* (2021).
 - Martin Fowler, "BoundedContext", "AnemicDomainModel" (martinfowler.com).
 - Uber Engineering, "Introducing Domain-Oriented Microservice Architecture" (2020).
+
+## Hands-on practice
+
+Produce a real DDD artifact for a domain you pick (for example an online bookstore with ordering, payments, shipping and catalog): a context map, a ubiquitous-language glossary and one aggregate implemented in code with its invariants. It exercises strategic and tactical design together.
+
+### Setup
+
+```bash
+mkdir ddd-lab && cd ddd-lab && node --version   # Node.js 24
+touch context-map.md glossary.md order.js order.test.js
+```
+
+### Steps
+
+1. Do a 20-minute solo event storming on paper or in `context-map.md`: list domain events in past tense (`OrderPlaced`, `PaymentCaptured`, `ParcelShipped`), in time order.
+2. Group the events into bounded contexts and draw the context map (a Mermaid diagram in `context-map.md` is fine). Label each relationship (upstream/downstream, customer-supplier, anti-corruption layer, shared kernel).
+3. In `glossary.md`, pick one word that means different things in two contexts (for example "Product" in Catalog vs Shipping) and write each context's definition.
+4. Implement an `Order` aggregate root in `order.js`: a private list of lines, `addLine`, `place`, and invariants (cannot place an empty order, cannot change lines after placing, max quantity per line). All changes go through the root, which records domain events.
+5. Add a `Money` value object (immutable, equality by value, rejects mixing currencies).
+6. Write `order.test.js` with `node:test`: each invariant has a test, and `place()` records exactly one `OrderPlaced` event.
+7. Write down which other aggregates reference `Order` by ID only, and why.
+
+### Done when
+
+- [ ] Every event is assigned to exactly one context and each context has one clear responsibility.
+- [ ] The glossary shows one term with two context-specific meanings.
+- [ ] No code path mutates an order's lines without going through the root's methods.
+- [ ] `node --test` is green with one test per invariant.
+
+### Stretch
+
+- Add an anti-corruption layer function that translates a legacy payment payload into your `Money` and `Payment` terms.

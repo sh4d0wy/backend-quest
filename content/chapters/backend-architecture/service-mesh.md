@@ -219,3 +219,36 @@ Istio's sidecar-less architecture: a node-level ztunnel provides mTLS and L4 pol
 - William Morgan, "What's a service mesh? And why do I need one?" (2017).
 - Matt Klein, "Service mesh data plane vs. control plane" (2017).
 - SPIFFE/SPIRE specifications for workload identity.
+
+## Hands-on practice
+
+See what a sidecar proxy gives you without touching app code. Run two services with an Envoy sidecar in front of the server and observe retries, timeouts and metrics configured entirely outside the application.
+
+### Setup
+
+```bash
+mkdir mesh-lab && cd mesh-lab && node --version   # Node.js 24
+touch app.js envoy.yaml
+docker pull envoyproxy/envoy:v1.32-latest
+```
+
+### Steps
+
+1. `app.js`: a `node:http` server on 8081 whose `/` fails with 503 for roughly 50% of requests and sometimes sleeps 2 seconds. Run it with `node app.js`.
+2. In `envoy.yaml`, define a listener on 8080 and a cluster pointing at `host.docker.internal:8081` (use `--network host` on Linux and `127.0.0.1` as the address). Start from Envoy's minimal static config for `http_connection_manager` with a route to the cluster.
+3. Run it: `docker run --rm --network host -v $PWD/envoy.yaml:/etc/envoy/envoy.yaml envoyproxy/envoy:v1.32-latest`.
+4. Call through the proxy (`curl -s -o /dev/null -w '%{http_code}\n' localhost:8080` in a loop of 20) and count the 503s. Add an admin listener on 9901 and read `/stats`.
+5. Add to the route: `retry_policy: { retry_on: "5xx", num_retries: 3 }` and a `timeout: 1s`. Reload and repeat the loop. The user-visible error rate should drop.
+6. Add `outlier_detection` on the cluster and run several app instances on different ports to see ejection in `/stats`.
+7. Write down what you got without changing `app.js` and what the app still must do itself (idempotency of retried calls, deadlines propagation).
+
+### Done when
+
+- [ ] The error rate through the proxy is visibly lower than the direct rate.
+- [ ] The slow response is cut by the route timeout (a 504 from Envoy).
+- [ ] `/stats` shows retry and upstream counters changing.
+- [ ] Your note explains why retrying a non-idempotent POST via the mesh is dangerous.
+
+### Stretch
+
+- Add a second route that mirrors 10% of traffic to a second instance (shadowing) and watch the counts.

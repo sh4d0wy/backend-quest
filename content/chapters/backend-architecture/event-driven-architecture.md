@@ -291,3 +291,37 @@ Kafka is a replicated, partitioned, retained log: high throughput, replay, multi
 - Mark Richards, *Software Architecture Patterns*, "Event-Driven Architecture".
 - CloudEvents specification (cloudevents.io), Confluent documentation on schema registry and compatibility.
 - Jay Kreps, "The Log: What every software engineer should know about real-time data's unifying abstraction" (2013).
+
+## Hands-on practice
+
+Build a small choreographed flow (`OrderPlaced` to `PaymentCaptured` to `ShipmentCreated`) with an in-process event bus, then add the reliability pieces the chapter calls out: at-least-once delivery, idempotent consumers and a dead-letter list.
+
+### Setup
+
+```bash
+mkdir eda-lab && cd eda-lab && node --version   # Node.js 24
+touch bus.js services.js run.test.js
+```
+
+An in-memory bus is enough; no broker is required.
+
+### Steps
+
+1. In `bus.js`, write `publish(type, event)` and `subscribe(type, handler)`. Deliver asynchronously (`queueMicrotask` or `setImmediate`) and retry a handler up to 3 times if it throws.
+2. Give every event an `id` (`crypto.randomUUID()`), `type`, `occurredAt` and `version`.
+3. In `services.js`, write three small services that only react to events: payment listens to `OrderPlaced`, shipping listens to `PaymentCaptured`, notification listens to both. No service calls another directly.
+4. Make the bus deliberately duplicate 20% of deliveries (simulate at-least-once). Observe double shipments.
+5. Fix it with an idempotent consumer: keep a `Set` of processed event IDs per handler and skip repeats.
+6. Make the payment handler fail permanently for one order. After 3 attempts, move the event to a `deadLetters` array with the error.
+7. In `run.test.js`, assert exactly one shipment per paid order despite duplicates, and that the poison event lands in the dead-letter list.
+
+### Done when
+
+- [ ] Without the idempotency check you can show duplicate shipments; with it, exactly one.
+- [ ] The failing event is retried 3 times, then dead-lettered, and other orders keep flowing.
+- [ ] No service imports another service.
+- [ ] Adding a new subscriber needs no change to the publisher.
+
+### Stretch
+
+- Add an outbox: write the order and the event in one array "transaction", and have a relay publish from the outbox.

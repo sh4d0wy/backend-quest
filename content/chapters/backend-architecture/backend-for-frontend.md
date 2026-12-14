@@ -216,3 +216,35 @@ With a single client or near-identical clients, or when the team cannot afford a
 - Microsoft Azure Architecture Center, "Backends for Frontends pattern".
 - IETF draft "OAuth 2.0 for Browser-Based Applications" (token mediating backend / BFF).
 - Netflix Tech Blog, "Embracing the Differences: Inside the Netflix API Redesign" (2012).
+
+## Hands-on practice
+
+Build two thin BFFs (web and mobile) over the same fixed "core" data and see why one generic API serves neither well. Each BFF reshapes, aggregates and trims the core responses for its client.
+
+### Setup
+
+```bash
+mkdir bff-lab && cd bff-lab && node --version   # Node.js 24
+touch core.js bff-web.js bff-mobile.js
+```
+
+### Steps
+
+1. In `core.js` (port 4000), expose `GET /users/:id`, `GET /users/:id/orders` and `GET /orders/:id/items` returning verbose JSON (many fields, deliberately bloated) with a 100 ms artificial delay each.
+2. In `bff-web.js` (port 4001), implement `GET /home/:id` that calls the core endpoints in parallel with `Promise.all` and returns a rich payload: profile, last 10 orders with items.
+3. In `bff-mobile.js` (port 4002), implement the same `GET /home/:id` but return only name, the last 3 orders and a total count. Drop every field the small screen does not render.
+4. Measure the payload size of each response (`curl -s ... | wc -c`) and the latency (`curl -w '%{time_total}\n' -o /dev/null -s ...`).
+5. Compare against a naive client that calls the three core endpoints sequentially: count round trips and total time.
+6. Add a fallback in each BFF: if the orders call fails, still return the profile with `orders: null` and a `degraded: true` flag.
+
+### Done when
+
+- [ ] The mobile response is clearly smaller than the web response for the same user.
+- [ ] A single BFF call takes about one core round of latency (parallel), not three (sequential).
+- [ ] Stopping the orders endpoint still returns 200 with `degraded: true`.
+- [ ] You can say which team owns which file and why that is the real point of the pattern.
+
+### Stretch
+
+- Add a response-shape contract test (`node:test`) per BFF so a core field rename fails loudly.
+- Add a third BFF for a partner API and note what logic you were tempted to duplicate.

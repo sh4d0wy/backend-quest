@@ -215,3 +215,37 @@ Split by use case (one class or function per use case, e.g. `PlaceOrder`), move 
 - Robert C. Martin, "The Clean Architecture" (2012) and Alistair Cockburn, "Hexagonal Architecture" (2005).
 - Eric Evans, *Domain-Driven Design* (2003), the "Layered Architecture" pattern.
 - Microsoft Azure Architecture Center, "N-tier architecture style".
+
+## Hands-on practice
+
+Build a small Express-free Node.js API in strict layers (controller, service, repository) and then break the rules on purpose to see which layer each concern belongs to. The goal is to feel where validation, business rules and SQL belong.
+
+### Setup
+
+```bash
+mkdir layers-lab && cd layers-lab && npm init -y >/dev/null && node --version   # Node.js 24
+mkdir -p src/controllers src/services src/repositories test
+```
+
+An in-memory repository is enough. (Optional: `docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17` if you want a real DB.)
+
+### Steps
+
+1. Repository (`src/repositories/todo-repo.js`): `insert`, `findById`, `listByUser`. Only storage logic, returns plain objects.
+2. Service (`src/services/todo-service.js`): business rules (a user may have at most 5 open todos; titles are trimmed and non-empty). Throws domain errors such as `LimitReached`. It receives the repo as an argument.
+3. Controller (`src/controllers/todo-controller.js`): parse the `node:http` request, call the service, translate domain errors to HTTP status codes (400, 409, 404). No business rules here.
+4. Write `node:test` tests for the service with a fake repo (no HTTP), and one test of the controller with a fake service.
+5. Break a rule: import the repo straight from the controller. Note what you can no longer test without storage.
+6. Put the 5-todo rule in the controller instead and add a second entry point (a small CLI script that calls the service). Observe the rule getting bypassed.
+7. Revert both experiments and write three sentences on what you learned.
+
+### Done when
+
+- [ ] Service tests run without HTTP and without a database.
+- [ ] Each rule lives in exactly one layer and the dependency arrows only point downward.
+- [ ] You can show the bypass from step 6 and explain why it is a layering bug.
+- [ ] Error-to-status mapping appears only in the controller.
+
+### Stretch
+
+- Reorganize the same code by feature (`todos/`, `users/`) rather than by layer and compare the diff in files touched for one new feature.

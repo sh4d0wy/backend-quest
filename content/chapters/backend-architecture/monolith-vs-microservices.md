@@ -289,3 +289,34 @@ Systems mirror the communication structure of the organization that builds them.
 - Segment Engineering, "Goodbye Microservices: From 100s of problem children to 1 superstar" (2018).
 - Prime Video Tech, "Scaling up the Prime Video audio/video monitoring service and reducing costs by 90%" (2023).
 - Melvin Conway, "How Do Committees Invent?" (1968).
+
+## Hands-on practice
+
+Measure what a network boundary costs. Implement the same "checkout" flow once as in-process function calls and once as three tiny HTTP services, then compare latency, failure behavior and lines of plumbing.
+
+### Setup
+
+```bash
+mkdir mono-vs-micro-lab && cd mono-vs-micro-lab && node --version   # Node.js 24
+touch monolith.js inventory.js pricing.js checkout.js bench.js
+```
+
+### Steps
+
+1. In `monolith.js`, export `checkout(cart)` that calls `reserveStock`, `price` and `charge` as plain functions with small simulated work.
+2. Reimplement the three functions as separate `node:http` services (`inventory.js`, `pricing.js`, and a payment endpoint inside `checkout.js`) on ports 4001 to 4003. `checkout.js` orchestrates with `fetch`.
+3. In `bench.js`, call each version 1000 times and print p50 and p99 latency with `performance.now()`.
+4. Inject failure: make pricing fail 10% of the time. In the monolith it is an exception; in the microservice version add a timeout (`AbortSignal.timeout`) and one retry. Count how many checkouts end up half-done (stock reserved, not charged).
+5. Add a compensation step (release stock on failure) and note how much new code the distributed version needed.
+6. Write a five-line decision note: for a team of 4, which would you ship first and what signal would make you split?
+
+### Done when
+
+- [ ] You have p50 and p99 numbers for both versions and the microservice version is slower.
+- [ ] You can show a partial-failure case that cannot happen in the monolith.
+- [ ] A compensation step removes the inconsistency.
+- [ ] Your decision note cites measured results, not opinions.
+
+### Stretch
+
+- Run the three services in separate containers with 50 ms of added latency (`tc` or a delaying proxy) and redo the benchmark.

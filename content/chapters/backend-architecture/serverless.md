@@ -209,3 +209,36 @@ No. It is cheapest for spiky, low-to-moderate or unpredictable traffic because y
 - Prime Video Tech, "Scaling up the Prime Video audio/video monitoring service and reducing costs by 90%" (2023).
 - Powertools for AWS Lambda (Node.js): idempotency, logger, tracer and metrics utilities.
 - Jeremy Daly, "Serverless" newsletter and articles on Lambda and database connections.
+
+## Hands-on practice
+
+Simulate the Lambda execution model locally: write a handler, drive it with a minimal event runner, and observe cold-start versus warm behavior, plus why module-scope state and connections matter.
+
+### Setup
+
+```bash
+mkdir lambda-lab && cd lambda-lab && node --version   # Node.js 24
+touch handler.mjs runner.mjs
+```
+
+No AWS account is needed.
+
+### Steps
+
+1. In `handler.mjs`, write the module-scope init: log "cold start", record `const initAt = Date.now()`, and simulate an expensive init (`await new Promise(r => setTimeout(r, 300))` using top-level await). Export `handler(event, context)` that returns `{ statusCode: 200, body }` including an invocation counter held in module scope.
+2. In `runner.mjs`, emulate an execution environment: `import()` the handler once and call it sequentially 5 times, timing each call.
+3. Emulate scale-out: spawn 3 concurrent environments by importing with a cache-busting query (`import('./handler.mjs?env=' + i)`) and send overlapping events. Count cold starts.
+4. Emulate a frozen idle environment: wait past a fake idle timeout, drop the module reference and import again to show a new cold start.
+5. Show a bug: store per-request data (such as the user ID) in a module-scope variable, send two overlapping events, and watch it leak between requests. Fix by keeping it in locals.
+6. Add an idempotency guard: a handler fed the same `event.id` twice (simulating an at-least-once retry) must only perform its side effect once.
+
+### Done when
+
+- [ ] Cold start cost shows up once per environment, and warm calls are fast.
+- [ ] Three parallel environments produce three cold starts.
+- [ ] The leak from step 5 is reproduced, then fixed.
+- [ ] A duplicate `event.id` produces a single side effect.
+
+### Stretch
+
+- Move the expensive init lazily behind the first request and compare p99 with eager init.

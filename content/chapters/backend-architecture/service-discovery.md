@@ -304,3 +304,35 @@ Start new instances, register them only once ready, shift traffic, then for old 
 - Envoy documentation: xDS protocol, outlier detection, panic threshold.
 - Airbnb Engineering, "SmartStack: Service Discovery in the Cloud" (2013).
 - Sam Newman, *Building Microservices* (2nd ed.), chapter on service discovery and DNS.
+
+## Hands-on practice
+
+Build a mini service registry with heartbeats and TTL expiry, plus a client that discovers instances and round-robins across them, skipping dead ones. This is client-side discovery from the chapter, at small scale.
+
+### Setup
+
+```bash
+mkdir discovery-lab && cd discovery-lab && node --version   # Node.js 24
+touch registry.js worker.js client.js
+```
+
+### Steps
+
+1. `registry.js` (port 5000): `POST /register` stores `{ name, host, port, lastSeen }`, `POST /heartbeat` refreshes `lastSeen`, `GET /instances/:name` returns instances seen in the last 5 seconds. A `setInterval` prunes stale entries.
+2. `worker.js`: takes a port from `process.argv`, serves `GET /whoami` with its port, registers on start and sends a heartbeat every 2 seconds. On `SIGTERM` it deregisters.
+3. Start three workers: `node worker.js 6001`, `6002` and `6003` in separate terminals.
+4. `client.js`: fetch the instance list (cache it for 3 seconds), round-robin across it for 12 calls, and print which port answered.
+5. Kill one worker with `kill -9` (no deregister) and keep calling. Note how long until it leaves the list and how many calls failed in between.
+6. Reduce that failure window: on connection error, mark the instance bad locally and retry the next one.
+7. Kill the registry and confirm the client keeps working off its cached list for a while (and note what breaks when new instances appear).
+
+### Done when
+
+- [ ] Calls spread evenly across live workers.
+- [ ] A `kill -9` worker disappears from discovery after the TTL, not instantly.
+- [ ] With local retry, the client shows zero user-visible failures after the first bad attempt.
+- [ ] Graceful `SIGTERM` removes an instance immediately.
+
+### Stretch
+
+- Add jittered heartbeats and a "self-preservation" mode that stops evicting if more than half the instances expire at once.

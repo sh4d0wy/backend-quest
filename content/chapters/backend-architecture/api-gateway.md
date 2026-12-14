@@ -353,3 +353,38 @@ Route by version in the path (`/v1/`, `/v2/`), a header, or media type to differ
 - Kubernetes Gateway API documentation (gateway-api.sigs.k8s.io).
 - Envoy proxy documentation, "HTTP routing" and "Rate limiting".
 - OWASP API Security Top 10 (broken object level authorization, unrestricted resource consumption).
+
+## Hands-on practice
+
+Build a tiny API gateway with only `node:http` and `fetch`. It sits in front of two stub upstream services and does the cross-cutting work the chapter describes: path-based routing, API-key authentication, a per-client rate limit, and a request ID that is forwarded downstream.
+
+### Setup
+
+```bash
+mkdir gw-lab && cd gw-lab && node --version   # Node.js 24
+touch gateway.js users.js orders.js
+```
+
+No dependencies and no Docker are needed.
+
+### Steps
+
+1. In `users.js` and `orders.js`, start two `node:http` servers on ports 4001 and 4002 that echo back JSON including the incoming `x-request-id` header.
+2. In `gateway.js`, listen on 3000 and keep a route table such as `{ '/users': 'http://localhost:4001', '/orders': 'http://localhost:4002' }`. Match by path prefix and return 404 for unknown prefixes.
+3. Add an auth step before routing: require an `x-api-key` header that exists in an in-memory map of key to client name; otherwise return 401.
+4. Add a fixed-window or token-bucket limiter keyed by client name (for example 5 requests per 10 seconds). Return 429 with a `Retry-After` header when exceeded.
+5. Generate `crypto.randomUUID()` as the request ID, set it on the upstream request, and log one line per request (client, route, status, latency).
+6. Forward with `fetch(upstreamUrl, { method, headers, body })` and use `AbortSignal.timeout(1000)`. Map an upstream timeout to 504 and a connection error to 502.
+7. Kill `orders.js` and hit `/orders` to observe the 502, while `/users` keeps working.
+
+### Done when
+
+- [ ] A request without a valid key gets 401 and never reaches an upstream (check upstream logs).
+- [ ] The sixth request within the window from one client gets 429, while a second client is unaffected.
+- [ ] Both upstreams log the same `x-request-id` that the gateway logged.
+- [ ] A stopped upstream yields 502 (or 504 if you add an artificial delay) without crashing the gateway.
+
+### Stretch
+
+- Add response aggregation: `GET /dashboard` calls both upstreams in parallel and merges the results, returning partial data if one fails.
+- Add a simple circuit breaker per upstream that fails fast after 3 consecutive errors.
