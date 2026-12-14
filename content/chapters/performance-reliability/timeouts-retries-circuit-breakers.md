@@ -280,3 +280,37 @@ Usually no. Per-instance breakers are simple and have no extra dependency or fai
 - Google SRE Book, chapters "Handling Overload" and "Addressing Cascading Failures".
 - Jeff Dean and Luiz Barroso, "The Tail at Scale" (hedged requests).
 - Martin Fowler, "CircuitBreaker" (martinfowler.com/bliki).
+
+## Hands-on practice
+
+Build a resilient HTTP client wrapper with a timeout, retries with backoff and jitter, and a circuit breaker, then test it against a flaky local service. This is the chapter's core idea: bounded waiting, bounded retrying, and failing fast when a dependency is known to be down.
+
+### Setup
+
+```bash
+mkdir resilience-lab && cd resilience-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http`, `fetch`, `AbortSignal.timeout`, and `node:test`.
+
+### Steps
+
+1. Write `flaky.js` on port 4000 with a `POST /mode` switch: `ok`, `slow` (5 s), `error` (500), and `flaky` (fails 50% of the time). Count requests it receives on `GET /stats`.
+2. Write `client.js` exporting `async function call(url, opts)`. First add only a 300 ms timeout via `AbortSignal.timeout`.
+3. Add retries: max 3 attempts, only for idempotent methods and for timeouts or 5xx, with `delay = random(0, base * 2 ** attempt)` (full jitter) and an overall deadline across attempts.
+4. Add a circuit breaker with states closed, open, half-open: open after 5 failures in a 10 s window, stay open 5 s, then allow one probe. While open, throw immediately without making a network call.
+5. Write `node:test` tests that drive `flaky.js` through each mode and assert: slow mode returns within the deadline, flaky mode succeeds most of the time, and open circuit makes zero requests to the server (check `/stats`).
+6. Run 100 calls against the `error` mode with retries but no breaker, then with the breaker, and compare how many requests reached `flaky.js`.
+
+### Done when
+
+- [ ] A call to the slow mode fails in about 300 ms (or your deadline), never 5 s.
+- [ ] Retry delays are randomised and capped, and non-idempotent `POST` is not retried.
+- [ ] After the breaker opens, calls fail in under 5 ms and the server's request count stops rising.
+- [ ] After the downstream recovers, a half-open probe closes the circuit again.
+
+### Stretch
+
+- Add a retry budget (for example retries may be at most 10% of requests) to prevent retry storms.
+- Emit state-change events and log them so you can chart the breaker over time.

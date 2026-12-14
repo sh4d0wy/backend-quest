@@ -283,3 +283,45 @@ Precompute with a materialised view or summary table, cache, use a replica or an
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 3 (storage and retrieval).
 - Postgres `pg_stat_statements` documentation; explain.depesz.com and the `pev2` plan visualiser.
 - Percona and Use The Index, Luke articles on MySQL index design.
+
+## Hands-on practice
+
+Take a slow query on a seeded table, read its plan, fix it with an index and a rewrite, and prove the improvement with numbers. This is the chapter's core idea: measure, read the plan, change one thing, measure again.
+
+### Setup
+
+```bash
+docker run -d --name qo-lab -e POSTGRES_PASSWORD=pw -p 5442:5432 postgres:17
+export PGPASSWORD=pw
+psql -h localhost -p 5442 -U postgres
+```
+
+### Steps
+
+1. Create and seed the data:
+   ```sql
+   CREATE TABLE orders (id bigserial PRIMARY KEY, customer_id int, status text, total numeric, created_at timestamptz);
+   INSERT INTO orders (customer_id, status, total, created_at)
+   SELECT (random()*50000)::int, (ARRAY['new','paid','shipped','cancelled'])[1+(random()*3)::int],
+          random()*500, now() - random()*interval '365 days'
+   FROM generate_series(1, 2000000);
+   ANALYZE orders;
+   ```
+2. Run `EXPLAIN (ANALYZE, BUFFERS)` on `SELECT * FROM orders WHERE customer_id = 123 ORDER BY created_at DESC LIMIT 20;` and note the node type, rows scanned and time.
+3. Add `CREATE INDEX ON orders (customer_id, created_at DESC);`, run `ANALYZE`, and explain again. Record the plan change and timing.
+4. Break the index on purpose: query `WHERE date(created_at) = '2026-01-01'` and `WHERE customer_id::text = '123'`. Show the plan falling back to a sequential scan, then rewrite each to be index-friendly (range predicate, no cast).
+5. Try `SELECT *` versus selecting only needed columns with a covering index (`INCLUDE`) and look for `Index Only Scan`.
+6. Compare `OFFSET 100000 LIMIT 20` with keyset pagination (`WHERE (created_at, id) < (...)`).
+7. Write a before/after table in `NOTES.md`.
+
+### Done when
+
+- [ ] You can point to the exact plan node that was slow before (a sequential scan or sort) and what replaced it.
+- [ ] Execution time drops by at least 10x for the indexed lookup.
+- [ ] Both non-sargable queries are fixed and you can say why they could not use the index.
+- [ ] You have a plan showing `Index Only Scan` with a low heap fetch count.
+
+### Stretch
+
+- Enable `pg_stat_statements` and find your slowest query from it rather than by guessing.
+- Check what happens to insert speed with five extra indexes, and note the trade-off.

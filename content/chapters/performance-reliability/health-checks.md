@@ -223,3 +223,38 @@ Active probes poll a dedicated endpoint, so they work without traffic and see un
 - Envoy docs, "Health checking", "Outlier detection" and "Panic threshold".
 - Google SRE Workbook, sections on cascading failures and load balancing.
 - Spring Boot reference, "Kubernetes probes" (why liveness should not include external systems).
+
+## Hands-on practice
+
+Implement separate liveness, readiness and startup endpoints for a service with a flaky dependency, and see how a deep check can cause a cascading failure. This is the chapter's core idea: each probe answers a different question and triggers a different action.
+
+### Setup
+
+```bash
+mkdir health-lab && cd health-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http`. A second tiny server on port 4000 plays the dependency.
+
+### Steps
+
+1. Write `dep.js` on port 4000 with `GET /ping` and a `POST /break` / `POST /fix` toggle that makes it return `500`.
+2. Write `app.js` on port 3000 with `GET /livez` (does not touch the dependency, `200` if the event loop responds), `GET /readyz` and `GET /startupz`.
+3. Make `/startupz` return `503` for the first 5 s (simulated warm-up) then `200`.
+4. Implement `/readyz` first as a deep check that calls `dep.js` on every request, with a 300 ms timeout. Return `503` when the dependency fails.
+5. Write `prober.js`, a mini kubelet: it polls both endpoints every second, counts 3 consecutive failures, and prints `RESTART` for liveness failures and `REMOVED FROM LB` for readiness failures.
+6. Break the dependency and watch what your prober does. Then change `/readyz` to use a cached result refreshed every 5 s in the background, and break the dependency again.
+7. Hit `/readyz` with `npx autocannon -c 50 -d 5 http://localhost:3000/readyz` for both versions and compare how many calls reached `dep.js`.
+
+### Done when
+
+- [ ] A dead dependency makes readiness fail but never triggers a liveness restart.
+- [ ] `/startupz` is `503` during warm-up and `200` afterwards.
+- [ ] The cached readiness version sends at most about one dependency call per 5 s regardless of probe load.
+- [ ] You can explain in two sentences why putting the dependency in `/livez` would be a bug.
+
+### Stretch
+
+- Add a `/readyz` that returns `503` during graceful shutdown (see [Graceful Shutdown](/chapters/graceful-shutdown)).
+- Return a JSON body listing each check and its latency.

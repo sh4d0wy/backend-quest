@@ -218,3 +218,38 @@ Measure the p99.9 request duration and the longest job step, add the deregistrat
 - Learnk8s, "Graceful shutdown and zero downtime deployments in Kubernetes".
 - AWS Elastic Load Balancing docs, "Deregistration delay".
 - Twelve-Factor App, factor IX "Disposability".
+
+## Hands-on practice
+
+Write an HTTP server that shuts down without dropping in-flight requests, and prove it by sending SIGTERM during traffic. This is the chapter's core idea: stop accepting new work, drain in-flight work, then exit within a deadline.
+
+### Setup
+
+```bash
+mkdir shutdown-lab && cd shutdown-lab && npm init -y
+node --version   # 24.x
+```
+
+Only `node:http` is needed. Use `npx autocannon` for traffic.
+
+### Steps
+
+1. Write `server.js` with `GET /work` that takes 2 s (a `setTimeout` promise) and `GET /ready` returning `200`.
+2. First run it with no shutdown handling. Start a request with `curl -s localhost:3000/work -w '%{http_code}\n' &`, then `kill -TERM <pid>` and observe the failure.
+3. Add a `SIGTERM` and `SIGINT` handler that sets `shuttingDown = true`, makes `/ready` return `503`, and calls `server.close()`.
+4. Call `server.closeIdleConnections()` and answer new requests on kept-alive sockets with `Connection: close`.
+5. Track in-flight requests; exit with code 0 when the count reaches zero.
+6. Add a hard deadline: after 10 s, log what is left and `process.exit(1)`.
+7. Repeat the experiment under `npx autocannon -c 10 -d 20 http://localhost:3000/work`, sending SIGTERM at the 10 s mark, and count non-2xx responses and connection errors.
+
+### Done when
+
+- [ ] A request in flight when SIGTERM arrives still completes with `200`.
+- [ ] `/ready` flips to `503` immediately after the signal.
+- [ ] The process exits with code 0 shortly after the last request ends, well before the hard deadline.
+- [ ] With a deliberately stuck request, the hard deadline fires and exits non-zero.
+
+### Stretch
+
+- Add a fake background worker and make it finish its current job before exit.
+- Run it in Docker (`docker stop`) and check the process is PID 1 and still receives the signal.

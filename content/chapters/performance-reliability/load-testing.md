@@ -220,3 +220,39 @@ Mirror or shadow traffic, canary a small percentage, tag synthetic requests, use
 - Google SRE Book, chapter "Testing for Reliability".
 - Basiri et al., "Chaos Engineering" (IEEE Software, Netflix).
 - AWS Builders' Library, "Using load shedding to avoid overload".
+
+## Hands-on practice
+
+Write and run a proper load test against your own small service: baseline, ramp to find the breaking point, and a short soak. This is the chapter's core idea: define goals, use a realistic workload model, and read results as latency percentiles plus saturation signals.
+
+### Setup
+
+```bash
+mkdir loadtest-lab && cd loadtest-lab && npm init -y
+npm i -D autocannon
+node --version   # 24.x
+```
+
+Use localhost only. A `node:http` server with a deliberately limited resource (a fake DB pool of 5 connections, each query 30 ms) is the system under test.
+
+### Steps
+
+1. Write `server.js` with `GET /items` that waits for one of 5 slots, sleeps 30 ms, and returns JSON. Add `GET /metrics` returning queue wait and in-use slots.
+2. Write an SLO in `SLO.md` first: for example p99 under 200 ms and error rate under 0.1% at 100 requests/s.
+3. Baseline: `npx autocannon -c 1 -d 10 http://localhost:3000/items` and note latency with no contention.
+4. Ramp: run with `-c 5`, `10`, `25`, `50`, `100` for 15 s each, writing throughput, p50, p99 and errors into a table.
+5. Switch to an open model: `npx autocannon -R 150 -c 50 -d 20 ...` (fixed 150 req/s) and compare with the closed model at the same concurrency.
+6. Identify the bottleneck from `/metrics` while the test runs and predict the maximum throughput (`5 / 0.03`, about 166 req/s) before confirming.
+7. Run a 3-minute soak at 70% of that maximum and check latency does not drift.
+
+### Done when
+
+- [ ] `SLO.md` exists before the first run.
+- [ ] Your table shows the knee where p99 starts to climb, near your predicted capacity.
+- [ ] You can explain the difference between the closed-loop and fixed-rate results.
+- [ ] You name the bottleneck resource with evidence from `/metrics`, not a guess.
+
+### Stretch
+
+- Port the ramp into a k6 script with thresholds that fail the run when the SLO is missed.
+- Test a realistic mix: 90% reads on a few hot ids and 10% writes.

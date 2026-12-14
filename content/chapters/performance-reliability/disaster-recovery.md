@@ -174,3 +174,38 @@ Data. Writes in two regions need either a single-writer per partition (users pin
 - PostgreSQL docs, "Continuous Archiving and Point-in-Time Recovery (PITR)".
 - NIST SP 800-34, *Contingency Planning Guide for Federal Information Systems*.
 - Kleppmann, *Designing Data-Intensive Applications*, chapters 5 and 9 (replication, failover, split brain).
+
+## Hands-on practice
+
+Do a real backup-and-restore drill on a small database and measure your actual RPO and RTO instead of guessing them. This is the chapter's core idea: a backup you have never restored is a hope, and RPO/RTO are measured numbers.
+
+### Setup
+
+Docker is the simplest way to get Postgres:
+
+```bash
+docker run -d --name dr-lab -e POSTGRES_PASSWORD=pw -p 5440:5432 postgres:17
+export PGPASSWORD=pw
+```
+
+### Steps
+
+1. Create a table `orders` and insert 100000 rows with `generate_series`.
+2. Write a script `writer.js` (Node.js 24 plus `pg`, or just `psql` in a loop) that inserts one row with `now()` every 100 ms and logs the last id it committed.
+3. Take a logical backup every minute: `docker exec dr-lab pg_dump -U postgres -Fc postgres > backup-$(date +%s).dump`. Keep a note of when each one finished.
+4. While the writer runs, simulate the disaster: `docker rm -f dr-lab`.
+5. Start a fresh container on port 5441, restore the newest dump with `pg_restore`, and time it with `time`.
+6. Compare the latest id in the restored data with the last id the writer logged to compute data lost (your measured RPO), and add the time from failure to a working query (your measured RTO).
+7. Write a one-page runbook listing the exact commands, in order, that someone could follow at 3 a.m.
+
+### Done when
+
+- [ ] You have a measured RPO in seconds and RTO in seconds or minutes, with the evidence.
+- [ ] The restored database passes a row count and a checksum query against the last known good value.
+- [ ] The runbook is complete enough that a teammate could execute it.
+- [ ] You can state which requirement (for example RPO under 5 s) your setup fails and what you would change.
+
+### Stretch
+
+- Enable WAL archiving and do a point-in-time recovery to a chosen timestamp.
+- Add a nightly "restore into scratch and verify" script.

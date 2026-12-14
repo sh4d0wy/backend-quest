@@ -205,3 +205,37 @@ Run a [load test](/chapters/load-testing) with an open-loop generator that offer
 - Facebook Engineering, "Fail at Scale" (ACM Queue, Ben Maurer).
 - Huang et al., "Metastable Failures in the Wild" (OSDI 2022).
 - Envoy docs, "Overload manager" and "Adaptive concurrency" filter.
+
+## Hands-on practice
+
+Make a CPU-bound server collapse under overload, then add admission control that sheds excess requests early and keeps latency for accepted work flat. This is the chapter's core idea: overload is a cliff, and rejecting fast beats serving everything slowly.
+
+### Setup
+
+```bash
+mkdir shed-lab && cd shed-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http`, `node:perf_hooks`, and `npx autocannon` against localhost only.
+
+### Steps
+
+1. Write `server.js` whose `GET /` does about 20 ms of async work (for example `await sleep(20)`) and then a few ms of synchronous CPU.
+2. Find the knee: run `npx autocannon -c 10`, `-c 50`, `-c 200`, `-c 500` for 10 s each and record throughput, p99 and errors in a table.
+3. Add an in-flight counter. If `inflight >= LIMIT` (start at 50), answer `503` with `Retry-After: 1` immediately, before doing any work.
+4. Add a second signal: measure event-loop delay with `monitorEventLoopDelay` and shed when p99 delay exceeds 100 ms.
+5. Add priority: requests with header `X-Priority: high` are shed last (for example allowed up to `LIMIT * 1.5`).
+6. Repeat the step 2 runs with shedding on and compare accepted-request p99 and goodput (successful responses per second).
+
+### Done when
+
+- [ ] Without shedding, p99 grows sharply past the knee and many requests time out.
+- [ ] With shedding, the p99 of accepted requests stays close to the unloaded value at 500 connections.
+- [ ] Rejections are fast (a few ms) and carry `Retry-After`.
+- [ ] High-priority requests see fewer rejections than low-priority ones in a mixed run.
+
+### Stretch
+
+- Replace the fixed limit with an adaptive one (AIMD on observed latency).
+- Show how client retries without backoff can undo your shedding, and fix it with jitter.

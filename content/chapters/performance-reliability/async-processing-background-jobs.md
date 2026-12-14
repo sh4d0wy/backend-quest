@@ -263,3 +263,38 @@ DB queue: transactional enqueue, simple, limited throughput (thousands per secon
 - Chris Richardson, "Transactional outbox" at microservices.io.
 - BullMQ and pg-boss documentation (Node.js job queues).
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (messaging and stream processing).
+
+## Hands-on practice
+
+Build a tiny in-process job queue with retries and a dead-letter list, behind an HTTP endpoint that answers `202 Accepted` immediately and exposes a status URL. This exercises the chapter's core idea: move slow work off the request path, and make the worker safe against failure and duplicate delivery.
+
+### Setup
+
+```bash
+mkdir async-lab && cd async-lab && npm init -y
+node --version   # 24.x
+```
+
+Create `server.js` using only `node:http` and `node:crypto`. No Redis is needed: keep jobs in a `Map` and a plain array.
+
+### Steps
+
+1. Add `POST /reports` that creates a job `{id, status: "queued", attempts: 0}`, pushes the id on a queue and returns `202` with `Location: /reports/<id>`.
+2. Add `GET /reports/:id` returning the job status (`queued`, `running`, `done`, `failed`).
+3. Write a worker loop with concurrency 2. The fake work is `await sleep(500)` and fails randomly 30% of the time.
+4. On failure, retry with exponential backoff and jitter (`delay = base * 2 ** attempts * random`), up to 4 attempts, then move the job to a `deadLetters` array.
+5. Make the handler idempotent: accept an `Idempotency-Key` header and return the existing job instead of creating a second one.
+6. Fire 50 requests with a bash loop or `node:test` plus `fetch`, then poll until every job is `done` or dead-lettered.
+7. Print per-job attempt counts, so you can see retries happening.
+
+### Done when
+
+- [ ] `POST /reports` returns in under 20 ms even though the work takes 500 ms.
+- [ ] Sending the same `Idempotency-Key` twice creates exactly one job.
+- [ ] Failed jobs are retried with growing delays, and a job that exhausts its attempts appears in the dead-letter list.
+- [ ] No job is processed by two workers at the same time.
+
+### Stretch
+
+- Persist the queue to a JSON file so jobs survive a restart, and note which delivery guarantee you now have.
+- Add a `/metrics` endpoint with queue depth and oldest-job age.

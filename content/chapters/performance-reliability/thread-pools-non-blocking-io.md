@@ -279,3 +279,38 @@ Run one process per core (cluster, PM2, or container replicas behind a load bala
 - Brian Goetz et al., *Java Concurrency in Practice*, chapter 8 (sizing thread pools).
 - JEP 444, Virtual Threads (Java 21).
 - Martin Kleppmann, *Designing Data-Intensive Applications* (scalability and load).
+
+## Hands-on practice
+
+Demonstrate in Node.js how a blocked event loop, an exhausted libuv thread pool, and offloaded CPU work each affect latency, and size the pool with evidence. This is the chapter's core idea: know which work runs on the loop, which on the pool, and what happens when each saturates.
+
+### Setup
+
+```bash
+mkdir loop-lab && cd loop-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http`, `node:crypto`, `node:worker_threads`, `node:perf_hooks` and `npx autocannon`.
+
+### Steps
+
+1. Write `server.js` with `GET /ping` (instant) and `GET /sync` that runs a synchronous CPU loop for 200 ms. Log event-loop delay with `monitorEventLoopDelay`.
+2. Run `npx autocannon -c 20 -d 10 http://localhost:3000/sync` while a second terminal does `curl -w '%{time_total}\n' localhost:3000/ping` repeatedly. Record the `/ping` latency.
+3. Add `GET /hash` using the async `crypto.pbkdf2` (runs on the libuv pool). Fire 16 concurrent requests with the default `UV_THREADPOOL_SIZE=4` and note the total time (they run in waves of four).
+4. Rerun with `UV_THREADPOOL_SIZE=8` and then `16` and compare, also noting your CPU core count (`os.availableParallelism()`).
+5. Add `GET /cpu` that offloads the 200 ms loop to a `Worker` (or a small pool of them) and returns the result.
+6. Repeat step 2 against `/cpu` and compare `/ping` latency and throughput with the `/sync` version.
+7. Add `GET /io` using `await fetch` to a local slow server (100 ms) and show 500 concurrent requests finish in roughly 100 ms each without any threads.
+
+### Done when
+
+- [ ] `/ping` latency rises to hundreds of ms during `/sync` load and stays near 1 ms during `/cpu` load.
+- [ ] The 16 hash requests visibly complete in waves of the pool size, and raising the pool size changes total time as predicted.
+- [ ] Throughput stops improving once the pool size exceeds your core count.
+- [ ] You can explain why 500 concurrent `/io` requests need no extra threads.
+
+### Stretch
+
+- Replace per-request `new Worker` with a fixed worker pool and measure the difference.
+- Use `node --cpu-prof` to confirm where the time goes.

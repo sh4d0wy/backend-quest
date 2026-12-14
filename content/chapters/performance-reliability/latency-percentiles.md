@@ -216,3 +216,37 @@ Rule of thumb: at least ~100 observations above the percentile you care about, s
 - DeCandia et al., "Dynamo: Amazon's Highly Available Key-value Store" (SOSP 2007), on 99.9th percentile SLAs.
 - Google SRE Book, chapter "Monitoring Distributed Systems" (the four golden signals; latency distributions).
 - Datadog, "DDSketch: a fast and fully-mergeable quantile sketch".
+
+## Hands-on practice
+
+Generate a realistic latency distribution, measure it properly, and show how the mean hides the tail. This is the chapter's core idea: percentiles describe what users feel, and averages and averaged percentiles mislead.
+
+### Setup
+
+```bash
+mkdir latency-lab && cd latency-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http`, `node:perf_hooks` and `npx autocannon`.
+
+### Steps
+
+1. Write `server.js` whose `GET /` sleeps 20 ms 97% of the time, 300 ms 2.5% of the time and 1500 ms 0.5% of the time.
+2. Run `npx autocannon -c 20 -d 30 --json http://localhost:3000 > run.json` and read mean, p50, p90, p99, p99.9 from the output.
+3. Write `pctl.js` with `function percentile(sorted, p)` using the nearest-rank method, and compute percentiles from raw per-request durations you log in the server with `performance.now()`. Check your numbers agree with autocannon.
+4. Fan out: write `GET /page` that calls `/` 10 times in parallel and waits for all. Predict the fraction of pages that hit at least one slow call (`1 - 0.97**10` and so on), then measure it.
+5. Split your samples into two halves of unequal size and show that the average of the two p99 values differs from the p99 of the combined samples.
+6. Write down in `FINDINGS.md` which percentile you would put in an SLO for `/` and for `/page`, and why.
+
+### Done when
+
+- [ ] Mean is below 60 ms while p99 or p99.9 is more than 10 times higher.
+- [ ] Your own percentile function matches autocannon within rounding.
+- [ ] The measured fraction of slow `/page` responses is close to your prediction.
+- [ ] You have shown, with numbers, why averaging percentiles is wrong.
+
+### Stretch
+
+- Reimplement the recorder as a fixed-bucket histogram so percentiles can be merged across processes.
+- Rerun with `-R 100` (fixed rate) and discuss coordinated omission against the default closed loop.

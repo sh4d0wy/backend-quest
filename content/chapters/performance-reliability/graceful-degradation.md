@@ -188,3 +188,38 @@ Generally no: fail closed. Returning data on "unknown" permission is a security 
 - Google SRE Book, "Addressing Cascading Failures" (graceful degradation section).
 - Michael Nygard, *Release It!*, stability patterns.
 - Netflix Tech Blog, "Fault Tolerance in a High Volume, Distributed System".
+
+## Hands-on practice
+
+Build an endpoint that composes several upstream calls and keeps returning useful (reduced) responses when non-core pieces fail. This exercises the chapter's core idea: classify core versus non-core features and decide a fallback for each.
+
+### Setup
+
+```bash
+mkdir degrade-lab && cd degrade-lab && npm init -y
+node --version   # 24.x
+```
+
+Use `node:http` and `fetch` with `AbortSignal.timeout`.
+
+### Steps
+
+1. Write `upstreams.js` with three fake services: `/product` (core), `/recommendations` and `/reviews` (non-core). Each can be made to fail or sleep through an env var or a `POST /chaos` toggle.
+2. Write `GET /page/:id` in `api.js` that calls all three in parallel with `Promise.allSettled`. Give each its own timeout (core 800 ms, non-core 150 ms).
+3. If a non-core call fails, return the page with a fallback: cached last-good value, a static default list, or `null` plus a `degraded: ["reviews"]` field in the JSON.
+4. If the core call fails, return `503` with a clear error body.
+5. Add a `GET /health` that stays `200` while only non-core parts are down.
+6. Turn the chaos toggles on one by one and record the status code, body and latency in a table.
+7. Run `npx autocannon -c 20 -d 10 http://localhost:3000/page/1` with recommendations down and compare p99 with a version that has no timeouts.
+
+### Done when
+
+- [ ] With recommendations or reviews down, `/page/1` still returns `200` and lists them under `degraded`.
+- [ ] With the core service down you get a `503`, not a half-empty `200`.
+- [ ] Response time with a hung non-core service is bounded by its timeout, not by the hang.
+- [ ] Your table documents every failure combination and the user-visible result.
+
+### Stretch
+
+- Add a feature flag to switch recommendations off manually during an incident.
+- Serve stale cached values and mark them with an `age` field.

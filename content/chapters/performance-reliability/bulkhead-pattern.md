@@ -162,3 +162,37 @@ Estimate needed concurrency with Little's Law (rate x latency), add burst headro
 - Resilience4j documentation, Bulkhead module.
 - AWS Builders' Library, "Workload isolation using shuffle-sharding".
 - AWS Well-Architected Reliability Pillar, "Use bulkhead architectures to limit scope of impact".
+
+## Hands-on practice
+
+Prove that a shared concurrency pool lets one slow dependency starve healthy traffic, then fix it with per-dependency bulkheads. This is the chapter's core idea: isolate resources so one failure cannot consume everything.
+
+### Setup
+
+```bash
+mkdir bulkhead-lab && cd bulkhead-lab && npm init -y
+node --version   # 24.x
+```
+
+You need only `node:http`. Run it all on localhost.
+
+### Steps
+
+1. Write `deps.js`: a server on port 4001 (`/fast`, answers in 10 ms) and on port 4002 (`/slow`, answers in 3 s).
+2. Write `api.js` on port 3000 with `GET /a` (calls fast) and `GET /b` (calls slow). Wrap every outgoing call in a limiter that allows a total of 10 concurrent calls shared by both (a small semaphore: `async function withLimit(limiter, fn)`).
+3. Load the API on localhost: `npx autocannon -c 50 -d 15 http://localhost:3000/b` in one terminal while measuring `/a` in another. Record the `/a` p99 and error rate.
+4. Replace the shared limiter with two separate ones (for example 3 for slow, 7 for fast), and make the slow limiter reject immediately with `503` when full instead of queueing.
+5. Repeat the same test and record `/a` again.
+6. Write a short table of before and after numbers in `RESULTS.md`.
+
+### Done when
+
+- [ ] With the shared pool, `/a` latency degrades badly while `/b` is under load.
+- [ ] With bulkheads, `/a` p99 stays near the 10 ms baseline during the same load.
+- [ ] `/b` callers over the limit get a fast `503`, not a hang.
+- [ ] `RESULTS.md` explains why you chose those pool sizes.
+
+### Stretch
+
+- Expose in-use and rejected counts per bulkhead on a `/metrics` endpoint.
+- Compare a semaphore bulkhead with a queue-with-timeout variant.
