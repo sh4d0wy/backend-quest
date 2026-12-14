@@ -228,3 +228,38 @@ Message count greater than zero, age of the oldest message, inflow rate, and the
 - Google Cloud Pub/Sub: "Dead-letter topics".
 - Confluent blog, "Error Handling Patterns for Kafka Consumers" and Uber Engineering, "Building Reliable Reprocessing and Dead Letter Queues with Apache Kafka".
 - Gregor Hohpe and Bobby Woolf, *Enterprise Integration Patterns* ("Dead Letter Channel", "Invalid Message Channel").
+
+## Hands-on practice
+
+Add a dead letter queue to a RabbitMQ consumer, send it a mix of good, transient-failure and poison messages, and build a small tool to inspect and replay dead letters. It exercises failure classification, bounded retries, and quarantining instead of blocking.
+
+### Setup
+
+Node.js 24, Docker, and `npm i amqplib`.
+
+```bash
+docker run -d --name rabbit -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+```
+
+The management UI is at http://localhost:15672 (guest/guest).
+
+### Steps
+
+1. Declare a dead-letter exchange `dlx` and queue `jobs.dlq` bound to it, then a main queue `jobs` with arguments `{ 'x-dead-letter-exchange': 'dlx' }`.
+2. Write `publish.js` that sends 20 messages: most valid JSON, two with invalid JSON, and two with `{"fail":"always"}`.
+3. Write `worker.js` that consumes `jobs` with manual acks. On invalid JSON, `nack(msg, false, false)` immediately (permanent failure). On `fail: always`, throw.
+4. Add retry for thrown errors: track attempts in a message header, republish with the incremented count up to 3 times, then `nack` without requeue so the broker dead-letters it.
+5. Open the management UI and confirm `jobs.dlq` holds exactly the 4 bad messages, with `x-death` headers showing the reason.
+6. Write `replay.js` that reads `jobs.dlq` with `channel.get`, republishes each message to `jobs`, and acks it only after the publish succeeds.
+
+### Done when
+
+- [ ] The 16 good messages are processed and the queue is not blocked by the bad ones.
+- [ ] Invalid JSON goes to the DLQ without any retries, thrown errors only after 3 attempts.
+- [ ] The DLQ messages carry a readable death reason and the original body.
+- [ ] After fixing the cause, `replay.js` drains the DLQ and the messages are processed.
+
+### Stretch
+
+- Add a delayed retry queue using `x-message-ttl` plus dead-lettering back to `jobs`.
+- Alert (print a warning) when DLQ depth exceeds a threshold.

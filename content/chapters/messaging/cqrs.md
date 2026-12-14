@@ -224,3 +224,36 @@ Counts double, state regresses. Defend with idempotent handlers (event ID dedupe
 - Microsoft Azure Architecture Center, "CQRS pattern".
 - Chris Richardson, *Microservices Patterns*, chapter 7 (CQRS views).
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (deriving state from event logs).
+
+## Hands-on practice
+
+Split a small Node.js and Postgres order service into a command side that writes normalized tables and a query side that serves a denormalized read table kept in sync by events. It exercises separate write and read models, projections, and living with eventual consistency.
+
+### Setup
+
+Node.js 24, Docker, and `npm i pg`.
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+```
+
+### Steps
+
+1. Create write tables `orders(id, customer_id, status)` and `order_items(order_id, sku, qty, price)`, and a read table `order_summary(order_id, customer_id, item_count, total, status)`.
+2. Write a command function `placeOrder(cmd)` that validates the input and inserts into the write tables in one transaction, plus `shipOrder(id)`. It must never read from `order_summary`.
+3. In the same transaction, insert a row into an `events` table (`id bigserial`, `type`, `payload jsonb`) describing what happened.
+4. Write a projector loop that polls `events` after its last processed id, applies each event to `order_summary` with an upsert, and stores its checkpoint in a `projector_state` table.
+5. Write a query function `getSummary(orderId)` that reads only `order_summary`. Add an artificial 2-second delay in the projector and observe a read right after a write returning stale or missing data.
+6. Make the projector rebuildable: truncate `order_summary`, reset the checkpoint to 0, and replay all events to the same result.
+
+### Done when
+
+- [ ] Commands touch only write tables and queries touch only the read table.
+- [ ] A read immediately after a command can be stale, and becomes correct after the projector catches up.
+- [ ] Dropping and rebuilding `order_summary` from events yields identical rows.
+- [ ] Running the projector twice over the same events does not double count totals.
+
+### Stretch
+
+- Return the new version from the command and have the query wait until the read model reaches it (read-your-writes).
+- Add a second read model, for example revenue per customer, from the same events.

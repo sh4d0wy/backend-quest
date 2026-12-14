@@ -263,3 +263,39 @@ Create a new consumer group (or stop the existing one and reset its offsets to a
 - Confluent blog, "Apache Kafka Rebalance Protocol, or the magic behind your streams applications".
 - Gwen Shapira et al., *Kafka: The Definitive Guide*, chapters on consumers and partitioning.
 - kafkajs documentation: Consuming messages.
+
+## Hands-on practice
+
+Run a local Kafka, create a topic with 3 partitions, and watch a consumer group split partitions, rebalance when members join or leave, and track lag. It exercises partitions as the unit of parallelism, keys deciding the partition, and offsets as per-group progress.
+
+### Setup
+
+Node.js 24 and Docker. Then `npm i kafkajs` in a fresh folder.
+
+```bash
+docker run -d --name kafka -p 9092:9092 apache/kafka:latest
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+  --create --topic orders --partitions 3
+```
+
+### Steps
+
+1. Write `producer.js` using kafkajs that sends 60 messages with keys `user-1` to `user-6` (10 each), logging the partition returned in each record metadata.
+2. Write `consumer.js` with `groupId: 'workers'` that logs `partition`, `offset`, `key` for each message and sleeps 100 ms per message. Start it alone and confirm it owns all 3 partitions.
+3. Start a second and then a third copy of `consumer.js` in other terminals. Watch the rebalance logs and the partition assignment per process.
+4. Start a fourth copy and confirm it sits idle, because there are more consumers than partitions.
+5. Kill one consumer with Ctrl+C and observe its partitions move to the others.
+6. Check group state with `docker exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group workers` while the producer runs, and read the `LAG` column.
+7. Verify that every message for a given key always lands in the same partition.
+
+### Done when
+
+- [ ] Each key maps to exactly one partition across all 60 messages.
+- [ ] With 3 consumers each owns exactly one partition; the 4th gets none.
+- [ ] Killing a consumer triggers reassignment and no message is skipped.
+- [ ] You can explain the `LAG` value you saw in terms of log-end offset and committed offset.
+
+### Stretch
+
+- Start a second group `audit` and confirm it receives every message independently.
+- Reset offsets with `kafka-consumer-groups.sh --reset-offsets --to-earliest --execute` and replay.

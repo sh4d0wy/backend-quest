@@ -215,3 +215,37 @@ Events accumulate in the table, and business writes continue to succeed. When th
 - Debezium docs and blog, "Reliable Microservices Data Exchange With the Outbox Pattern".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapters 11 and 12 (derived data, exactly-once).
 - PostgreSQL docs, "SELECT ... FOR UPDATE SKIP LOCKED".
+
+## Hands-on practice
+
+Fix a dual-write bug with a transactional outbox: write the order and its event in one Postgres transaction and publish through a polling relay. It exercises atomicity between state change and event, and at-least-once publishing with a deduplicating consumer.
+
+### Setup
+
+Node.js 24, Docker, and `npm i pg`. A simple in-process "broker" (an array or `EventEmitter`) is enough.
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+```
+
+### Steps
+
+1. Create `orders(id, total)` and `outbox(id bigserial, aggregate_id, type, payload jsonb, created_at, published_at)`.
+2. Write the buggy version first: insert the order, then call `broker.publish(...)`, with a random `throw` between them. Create 100 orders and count the ones that are in the DB but never published.
+3. Write the fixed version: insert the order and the outbox row in one transaction. Keep the random throw in the middle and verify neither row exists after a failure.
+4. Write the relay: loop that does `SELECT ... FROM outbox WHERE published_at IS NULL ORDER BY id LIMIT 50 FOR UPDATE SKIP LOCKED`, publishes each, then sets `published_at`.
+5. Make the relay crash after publishing but before marking, and see the duplicate. Add a consumer that dedups on outbox `id`.
+6. Run two relay instances at once and confirm no event is published twice by both at the same moment (SKIP LOCKED) and none is skipped.
+7. Add cleanup that deletes rows published more than 1 minute ago.
+
+### Done when
+
+- [ ] The buggy version loses events, the outbox version loses none across 100 orders.
+- [ ] A crash between publish and mark leads to a duplicate delivery that the consumer ignores.
+- [ ] Two concurrent relays still deliver every event.
+- [ ] The final consumer state shows each order effect exactly once.
+
+### Stretch
+
+- Replace polling with `LISTEN/NOTIFY` as a wake-up signal.
+- Preserve per-aggregate ordering in the relay and explain what that costs in parallelism.

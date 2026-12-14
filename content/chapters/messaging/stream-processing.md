@@ -192,3 +192,33 @@ Partition by key; each partition's state lives in one task; add instances up to 
 - Apache Kafka docs, "Kafka Streams" and "Exactly-once semantics" (Confluent blog by Neha Narkhede and others).
 - Apache Flink docs, "Timely Stream Processing" and "Checkpointing".
 - Jay Kreps, "Questioning the Lambda Architecture" (O'Reilly Radar).
+
+## Hands-on practice
+
+Write a small stream processor in plain Node.js that computes per-minute counts over events with event time, handling out-of-order and late events with a watermark. It exercises tumbling windows, event time vs processing time, and state.
+
+### Setup
+
+Node.js 24 only. No packages.
+
+### Steps
+
+1. Generate a synthetic stream of 10,000 events `{ userId, eventTime }` spread over 10 minutes of event time. Shuffle slightly so events arrive up to 20 seconds out of order, and make about 1% arrive up to 2 minutes late.
+2. Write `windowStart = Math.floor(eventTime / 60000) * 60000` and keep `Map<windowStart, Map<userId, count>>` as state.
+3. First compute counts by processing time (arrival time) and note that they disagree with the true event-time answer you compute offline from the sorted data.
+4. Implement a watermark: `watermark = maxEventTimeSeen - 30000`. A window closes and emits only when the watermark passes its end, then its state is deleted.
+5. Events arriving for an already closed window are late. Send them to a `late` array and count them. Compare your emitted counts to the offline truth.
+6. Add `allowedLateness` of 60 seconds that re-emits an updated result for a window when a late event arrives within that time.
+7. Persist state and the last processed position to a JSON file every 1000 events, kill the process mid-stream, and resume without double counting.
+
+### Done when
+
+- [ ] Event-time results match the offline truth for all on-time events.
+- [ ] Processing-time results visibly differ from event-time results.
+- [ ] Closed windows are evicted, and late events are counted rather than silently lost.
+- [ ] A kill and resume run produces the same final counts as an uninterrupted run.
+
+### Stretch
+
+- Add a 5-minute sliding window that advances every minute.
+- Try a larger watermark delay and measure the latency vs completeness trade-off.

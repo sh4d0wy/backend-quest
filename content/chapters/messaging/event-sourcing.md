@@ -217,3 +217,33 @@ The event store is optimized for appending and loading one stream, not for queri
 - Vaughn Vernon, *Implementing Domain-Driven Design*.
 - Microsoft Azure Architecture Center, "Event Sourcing pattern".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11, "Event Sourcing and Change Data Capture".
+
+## Hands-on practice
+
+Implement a bank account as an event-sourced aggregate in plain Node.js: append-only events, state derived by replay, a snapshot, and one projection. It exercises the core idea that events are the source of truth and current state is a fold over them.
+
+### Setup
+
+Node.js 24 only. Store events in a JSON Lines file `events.jsonl` using `node:fs`.
+
+### Steps
+
+1. Define events `AccountOpened`, `MoneyDeposited`, `MoneyWithdrawn`, each with `accountId`, `version`, `at`, and a payload.
+2. Write `append(accountId, expectedVersion, events)` that appends to the file and throws a concurrency error if the stream's current version differs from `expectedVersion`.
+3. Write `apply(state, event)` as a pure function and `load(accountId)` that folds all events into `{ balance, open }`.
+4. Write command handlers `deposit` and `withdraw` that load state, enforce the rule "balance cannot go negative", and append a new event rather than updating anything.
+5. Add a snapshot every 5 events (`{ accountId, version, state }`) and make `load` start from the latest snapshot.
+6. Write a projection that scans all events and builds "total deposited per account", then show that you can rebuild it from scratch at any time.
+7. Add a new event version (for example `MoneyDeposited` gaining a `currency` field) and write an upcaster that fills the default when reading old events.
+
+### Done when
+
+- [ ] Deleting the snapshot and replaying from zero gives the same balance as loading from the snapshot.
+- [ ] Two simulated concurrent withdrawals with the same expected version: exactly one succeeds.
+- [ ] A withdrawal that would overdraw is rejected and appends nothing.
+- [ ] Old events without `currency` still load correctly through the upcaster.
+
+### Stretch
+
+- Add a time-travel function `balanceAt(accountId, timestamp)`.
+- Add a compensating event to model a reversal instead of editing history.

@@ -233,3 +233,36 @@ Timelines store IDs only. At hydration the post store returns a tombstone or mis
 - Alex Xu, *System Design Interview*, "Design a News Feed System".
 - AWS docs, "Fanout to Amazon SQS queues" (SNS + SQS fan-out pattern).
 - RabbitMQ tutorials, "Publish/Subscribe" (fanout exchange).
+
+## Hands-on practice
+
+Build a tiny social feed in Node.js with Redis and measure fan-out on write against fan-out on read, then combine them into a hybrid that handles a celebrity. It exercises the write amplification vs read latency trade-off.
+
+### Setup
+
+Node.js 24, Docker, and `npm i ioredis`.
+
+```bash
+docker run -d --name redis -p 6379:6379 redis:8
+```
+
+### Steps
+
+1. Seed 1000 users. Each follows 50 random others, except `celebrity` who has 20,000 followers. Store follower lists in Redis sets (`followers:<id>`, `following:<id>`).
+2. Implement push: `postPush(author, text)` does `LPUSH feed:<follower>` for every follower (pipeline them) and trims each to 200 entries. `readPush(user)` is one `LRANGE`.
+3. Implement pull: `postPull` just writes to `posts:<author>` (a sorted set by time). `readPull(user)` fetches the latest posts from each followed author and merges them by time.
+4. Time 100 posts from a normal user and 5 posts from the celebrity under both strategies, and time 1000 reads under each. Record the numbers in a small table.
+5. Implement the hybrid: push for authors with fewer than 1000 followers, pull for the rest, and have `readHybrid` merge the pushed feed with recent posts from followed celebrities.
+6. Verify all three read functions return the same ordered posts for a given user.
+
+### Done when
+
+- [ ] You have a measured table showing push write cost exploding for the celebrity while its read stays cheap.
+- [ ] Pull reads get slower as the number of followed authors grows.
+- [ ] The hybrid keeps both celebrity posts and normal write cost low.
+- [ ] All three strategies return identical feeds for a test user.
+
+### Stretch
+
+- Skip fan-out to inactive followers and rebuild their feed lazily on next login.
+- Show what happens to a pushed feed when a user unfollows someone.

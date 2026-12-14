@@ -266,3 +266,38 @@ Lag is the difference between the latest offset in a partition and the group's c
 - Neha Narkhede, Gwen Shapira, Todd Palino, *Kafka: The Definitive Guide* (O'Reilly).
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (Stream Processing: message brokers vs logs).
 - KIP-500 and KIP-833 (replacing ZooKeeper with KRaft).
+
+## Hands-on practice
+
+Run a single-node Kafka, produce and consume with kafkajs, and inspect the log directly to see that a topic is a partitioned, append-only log with offsets. It exercises the core model: producers append, consumers track their own position, and messages are retained after being read.
+
+### Setup
+
+Node.js 24, Docker, and `npm i kafkajs`.
+
+```bash
+docker run -d --name kafka -p 9092:9092 apache/kafka:latest
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+  --create --topic events --partitions 2
+```
+
+### Steps
+
+1. Write `producer.js` that sends 20 JSON messages to `events`, half with key `a` and half with key `b`, using `acks: -1`, and print partition and offset from each result.
+2. Describe the topic with `kafka-topics.sh --describe --topic events` and note the leader and replicas per partition.
+3. Write `consumer.js` with group `g1` and `fromBeginning: true` that prints partition, offset, and value. Stop it halfway with Ctrl+C and restart it, confirming it resumes from the committed offset and not from 0.
+4. Start a consumer with a new group `g2`. Confirm it independently reads all 20 messages.
+5. Look at the raw log with `docker exec kafka /opt/kafka/bin/kafka-run-class.sh kafka.tools.DumpLogSegments --files /tmp/kraft-combined-logs/events-0/00000000000000000000.log --print-data-log`. Adjust the path to the one that exists in your container.
+6. Produce 5 more messages while `g1` is running and check that it receives only the new ones.
+
+### Done when
+
+- [ ] Messages with the same key always land in the same partition.
+- [ ] Restarting `g1` resumes without reprocessing committed messages.
+- [ ] `g2` reads the full history independently of `g1`.
+- [ ] You can point to offsets in the dumped log segment that match what the consumer printed.
+
+### Stretch
+
+- Set `retention.ms` low on the topic and watch old messages disappear.
+- Produce with `acks: 0` and discuss what you lose.

@@ -207,3 +207,36 @@ Standard: practically unlimited throughput, at-least-once, ordering not guarante
 - AWS docs: "Amazon SQS visibility timeout" and "FIFO queue delivery logic".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11, "Message brokers compared with databases/logs".
 - Gwen Shapira et al., *Kafka: The Definitive Guide*.
+
+## Hands-on practice
+
+Run the same small task against Kafka and RabbitMQ locally, observe how each behaves after consumption, and write a one-page decision memo for three scenarios. It exercises the chapter's central contrast: a replayable log vs a queue that removes acknowledged messages.
+
+### Setup
+
+Node.js 24, Docker, and `npm i kafkajs amqplib`.
+
+```bash
+docker run -d --name kafka -p 9092:9092 apache/kafka:latest
+docker run -d --name rabbit -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+```
+
+### Steps
+
+1. Publish 10 numbered messages to a Kafka topic `demo` and to a RabbitMQ queue `demo`.
+2. Consume and ack all 10 from both with a simple consumer.
+3. Start a brand-new consumer on each. On Kafka (new group id, `fromBeginning: true`) it sees all 10 again. On RabbitMQ the queue is empty. Write down what that means.
+4. Start two consumers sharing one RabbitMQ queue and two Kafka consumers in one group on a 1-partition topic. Compare how work is spread and explain why Kafka needs more partitions.
+5. Publish a message in RabbitMQ with a topic exchange routing key `order.eu.paid` and bind two queues with patterns `order.*.paid` and `order.us.*`. Observe routing, then note that Kafka has no equivalent.
+6. Write `DECISION.md` choosing a broker (including SQS as an option) for: (a) 50k events/s clickstream needing replay, (b) background email jobs with retries and delays, (c) a small AWS-only team that wants zero ops. Give two sentences of reasoning each.
+
+### Done when
+
+- [ ] You observed replay working on Kafka and not on RabbitMQ with your own output.
+- [ ] You can explain why one Kafka partition limits consumers in a group to one.
+- [ ] Your memo names the specific trade-off driving each choice.
+- [ ] The memo mentions at least one operational cost (ops burden, ordering, or cost) per choice.
+
+### Stretch
+
+- Run SQS locally with `docker run -d -p 4566:4566 localstack/localstack` and repeat step 2 using visibility timeout.

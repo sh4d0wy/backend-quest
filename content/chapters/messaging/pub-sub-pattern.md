@@ -196,3 +196,36 @@ Notification events are small and say "something happened"; subscribers fetch de
 - Google Cloud Pub/Sub and AWS SNS documentation (fanout, filtering, delivery).
 - Redis documentation: Pub/Sub vs Streams.
 - AsyncAPI specification.
+
+## Hands-on practice
+
+Build a pub/sub topic with Redis, with two independent subscribers, and compare it to a work queue to see that every subscriber gets its own copy. It exercises topic-based decoupling and the lack of durability in plain pub/sub.
+
+### Setup
+
+Node.js 24, Docker, and `npm i ioredis`.
+
+```bash
+docker run -d --name redis -p 6379:6379 redis:8
+```
+
+### Steps
+
+1. Write `subscriber.js <name>` that connects with ioredis, runs `SUBSCRIBE order.created`, and logs each message with its name.
+2. Write `publisher.js` that publishes 10 JSON events `{ id, customerId, total }` to `order.created` with a short delay between them.
+3. Run two subscribers (`email`, `analytics`) and the publisher. Confirm both log all 10 events.
+4. Stop `analytics`, publish 10 more, restart it, and confirm it missed them. Write down why Redis Pub/Sub is fire-and-forget.
+5. Switch to Redis Streams to get durable pub/sub: publish with `XADD orders * data <json>`, and give each service its own consumer group with `XGROUP CREATE orders email $ MKSTREAM` and `XREADGROUP`.
+6. Repeat the stop, publish, restart test. Confirm the stopped service now catches up on missed events with `XREADGROUP ... >` and `XACK`.
+7. Add content-based filtering inside `analytics`: ignore events with `total < 100`.
+
+### Done when
+
+- [ ] Both subscribers receive every published event in the live Pub/Sub version.
+- [ ] The restarted subscriber missed events with Pub/Sub but caught up with Streams.
+- [ ] The publisher code contains no reference to either subscriber.
+- [ ] You can explain the queue vs pub/sub difference using what you observed.
+
+### Stretch
+
+- Add a third service in the same consumer group as `email` and confirm they split the events (competing consumers).

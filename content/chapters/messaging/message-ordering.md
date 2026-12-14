@@ -177,3 +177,32 @@ FIFO if order per order ID matters, with `MessageGroupId = orderId`, accepting l
 - Google Cloud Pub/Sub: "Message ordering".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 9 (ordering and causality) and chapter 11.
 - Leslie Lamport, "Time, Clocks, and the Ordering of Events in a Distributed System".
+
+## Hands-on practice
+
+Prove to yourself how ordering breaks and how keys fix it: process per-user events with a worker pool, see them go out of order, then restore per-key order without losing parallelism. It exercises ordering scoped to a key, not global order.
+
+### Setup
+
+Node.js 24 only. No packages; use `node:worker_threads` or plain async tasks with random delays.
+
+### Steps
+
+1. Generate 1000 events across 10 users, each with `userId`, a per-user `seq` (1, 2, 3, ...), and a type such as `created`, `updated`, `deleted`.
+2. Write a pool of 4 async workers that pull events from one shared queue and handle each with a random 0 to 20 ms delay. Record the order in which each user's events complete.
+3. Write a checker that reports every user whose completion order is not strictly increasing by `seq`, and print the violation count.
+4. Fix it by routing: `workerIndex = hash(userId) % 4`, so each user always goes to the same single-threaded worker queue. Re-run the checker.
+5. Simulate a retry: make 5% of events fail and be re-enqueued at the back. Show how this breaks per-key order even with routing.
+6. Fix the retry problem in one of two ways: block the key until the failed event succeeds, or add a version check on the consumer that rejects or buffers events with `seq` not equal to `lastSeq + 1`.
+
+### Done when
+
+- [ ] The random pool produces a nonzero ordering violation count.
+- [ ] Key-based routing drives violations to zero while all 4 workers stay busy.
+- [ ] Retries reintroduce violations, and your fix brings them back to zero.
+- [ ] You can say why global ordering was never needed here.
+
+### Stretch
+
+- Measure throughput of the routed pool vs a single worker.
+- Handle a hot key (one user with 50% of events) and observe the imbalance.

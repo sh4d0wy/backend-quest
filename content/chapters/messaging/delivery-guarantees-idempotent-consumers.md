@@ -239,3 +239,36 @@ The producer can only prevent duplicates it creates. The consumer may still see 
 - Chris Richardson, microservices.io: "Transactional outbox" and "Idempotent consumer".
 - AWS docs: "Amazon SQS FIFO queues exactly-once processing".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11.
+
+## Hands-on practice
+
+Build a consumer that survives crashes and redeliveries and still applies every message's effect exactly once, using at-least-once delivery plus an idempotency table in Postgres. It exercises the chapter's idea that exactly-once effect comes from deduplication, not from the broker.
+
+### Setup
+
+Node.js 24, Docker, and `npm i pg`. The "broker" can be an in-memory array that you deliberately redeliver.
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+```
+
+### Steps
+
+1. Create `accounts(id, balance)` and `processed_messages(message_id text primary key)`.
+2. Write a fake broker with `deliver(msg)` that calls your handler and, with 30% probability, "loses the ack" so the same message is delivered again later. Messages look like `{ id, accountId, amount }`.
+3. First write a naive handler that does `UPDATE accounts SET balance = balance + $1`. Send 100 messages through the lossy broker and show the final balance is wrong.
+4. Rewrite the handler: in one transaction, `INSERT INTO processed_messages ... ON CONFLICT DO NOTHING`, and only if a row was inserted, apply the balance update.
+5. Re-run the same 100 messages with heavy redelivery and verify the balance equals the sum of the amounts exactly once.
+6. Make the handler `process.exit(1)` at a random point between the insert and the commit, restart, and confirm no money is double counted or lost.
+
+### Done when
+
+- [ ] The naive version produces a balance that differs from the expected sum.
+- [ ] The idempotent version always matches the expected sum, regardless of redelivery count.
+- [ ] Crashing mid-transaction leaves neither a half-applied update nor a lost message.
+- [ ] You can state which step makes the dedup record and the side effect atomic.
+
+### Stretch
+
+- Make the effect a call to an external API and use its idempotency key header instead of the table.
+- Add a TTL cleanup job for `processed_messages` and reason about the safe retention window.

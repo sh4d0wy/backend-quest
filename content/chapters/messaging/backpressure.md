@@ -190,3 +190,32 @@ Suspect an unbounded buffer: inspect queue/array sizes and heap snapshots, check
 - Apache Kafka docs, producer configs (`buffer.memory`, `max.block.ms`) and consumer `max.poll.interval.ms`.
 - RabbitMQ docs, "Consumer Prefetch" and "Flow Control".
 - Amazon Builders' Library, "Using load shedding to avoid overload".
+
+## Hands-on practice
+
+Build a fast producer and a slow consumer in plain Node.js and watch memory grow without backpressure, then fix it by honoring the signals a stream gives you. This exercises the core idea of the chapter: a slow consumer must be able to slow the producer, or a buffer grows until the process dies.
+
+### Setup
+
+Node.js 24 only, no packages. Create a folder with `naive.js` and `bounded.js`, and run with `node --max-old-space-size=200 file.js`.
+
+### Steps
+
+1. In `naive.js`, write a loop that generates 5 million small objects and pushes each into an array, standing in for a queue, while a consumer drains one item every millisecond with `setInterval`.
+2. Print `process.memoryUsage().heapUsed` and the queue length every second. Confirm the queue and heap grow without bound and the process eventually runs out of memory or lags badly.
+3. In `bounded.js`, use `stream.Readable.from(generator())` piped into a `Writable` whose `write(chunk, enc, cb)` delays `cb` by a millisecond.
+4. Log `writable.writableLength` and `readable.readableFlowing` once a second and verify the buffer stays near `highWaterMark` while the producer pauses.
+5. Replace `pipe` with a manual loop: `if (!ws.write(x)) await once(ws, 'drain');` and confirm the same bounded behavior.
+6. Add a load-shedding variant: a bounded array of 1000 items that drops the newest item and increments a `dropped` counter when full. Print the drop rate.
+
+### Done when
+
+- [ ] The naive version shows heap growing steadily while the bounded version stays flat.
+- [ ] `writableLength` never exceeds a small multiple of `highWaterMark` in the stream version.
+- [ ] The manual `drain` loop produces the same flat memory profile as `pipe`.
+- [ ] The shedding variant reports a nonzero dropped count and constant memory.
+
+### Stretch
+
+- Make the consumer speed variable (fast, then slow, then fast) and plot queue length over time.
+- Compare `highWaterMark` values of 16 KB vs 1 MB on throughput and latency.
