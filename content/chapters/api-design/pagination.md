@@ -268,3 +268,44 @@ Do not use HTTP paging at all if possible; use keyset batches (`WHERE id > :last
 - Stripe API reference: Pagination.
 - RFC 8288 (Web Linking) for `Link` headers.
 - Elasticsearch docs: "Paginate search results" (`search_after`, point in time).
+
+## Hands-on practice
+
+You will load a million rows into Postgres and measure offset against keyset pagination, then show how offset pages shift when new rows arrive. This exercises the chapter's performance and consistency trade-offs with real numbers.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. Create and fill a table:
+
+   ```sql
+   CREATE TABLE posts (id bigserial PRIMARY KEY, created_at timestamptz NOT NULL, title text);
+   INSERT INTO posts (created_at, title)
+   SELECT now() - (g || ' seconds')::interval, 'post ' || g FROM generate_series(1, 1000000) g;
+   CREATE INDEX posts_created_idx ON posts (created_at DESC, id DESC);
+   ANALYZE posts;
+   ```
+
+2. Run `EXPLAIN (ANALYZE, BUFFERS)` for `ORDER BY created_at DESC, id DESC LIMIT 20 OFFSET 900000` and note the time and rows scanned.
+3. Write the keyset version using a row comparison `WHERE (created_at, id) < ($1, $2)` with the same ordering and `LIMIT 20`, and `EXPLAIN ANALYZE` it.
+4. Write a small `node:http` endpoint `GET /posts?cursor=...&limit=20` (install `pg`) that returns an opaque base64url cursor with the last row's `created_at` and `id`, and `nextCursor: null` at the end.
+5. Reproduce the offset drift: fetch page 1 with offset, insert 5 new newest rows, fetch page 2, and observe duplicates. Repeat with the cursor and observe none.
+6. Reject tampered cursors and `limit` values above 100 with `400`.
+
+### Done when
+
+- [ ] You have recorded both execution times and the offset one is clearly slower on deep pages.
+- [ ] The keyset query uses an index scan with no sort node in the plan.
+- [ ] Walking all pages with the cursor yields every row exactly once, even with concurrent inserts.
+- [ ] A malformed cursor returns `400`.
+
+### Stretch
+
+- Support a `sort=title` option and show why it needs a tiebreaker on `id`.
+- Add a cheap approximate total using `pg_class.reltuples`.

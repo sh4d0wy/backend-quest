@@ -323,3 +323,36 @@ As input to request validation middleware (`express-openapi-validator`) or an AP
 - Google API Design Guide and Microsoft REST API Guidelines for consistent conventions.
 - AsyncAPI specification (asyncapi.com) for event-driven APIs.
 - Stripe and Twilio API reference sites, as examples of excellent documentation.
+
+## Hands-on practice
+
+You will write an OpenAPI 3.1 contract for a tiny to-do API first (design-first), lint it, then build a stub server and a contract test that fails when the implementation drifts from the spec. This exercises the chapter's core idea: the spec is the source of truth and is checked mechanically.
+
+### Setup
+
+```bash
+mkdir openapi-lab && cd openapi-lab && npm init -y
+npm i ajv ajv-formats yaml
+npx @redocly/cli --version
+```
+
+### Steps
+
+1. Write `openapi.yaml` describing `GET /todos`, `POST /todos` and `GET /todos/{id}` with a reusable `Todo` schema under `components`, a `Problem` error schema, and `201`, `400`, `404` responses.
+2. Run `npx @redocly/cli lint openapi.yaml` and fix every error and warning (missing `operationId`, missing examples, etc.).
+3. Build a stub server with `node:http` that implements the three routes in memory.
+4. Write `contract.test.js` (using `node:test`) that loads the YAML with `yaml`, compiles the response schemas with Ajv, calls each endpoint with `fetch`, and asserts every status and body validates against the documented schema.
+5. Break the contract on purpose (for example return `done: "no"` instead of a boolean, or add an undocumented status `500`) and confirm the test fails.
+6. Run `npx @redocly/cli preview-docs openapi.yaml` and read your own docs as a consumer would.
+
+### Done when
+
+- [ ] `redocly lint` reports no errors.
+- [ ] The contract test passes against the stub server.
+- [ ] Changing a field type in the server makes the contract test fail with a clear message.
+- [ ] Every operation has at least one request or response example in the spec.
+
+### Stretch
+
+- Add a `v2` field as an additive, non-breaking change and use `redocly diff` or a manual review to show it is not breaking.
+- Generate a typed client from the spec with a code generator and replace the raw `fetch` calls.

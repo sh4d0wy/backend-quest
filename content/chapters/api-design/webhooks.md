@@ -286,3 +286,37 @@ A message queue or log is for decoupling services you control, with durable stor
 - Slack API documentation: "Events API" (3-second response rule and URL verification).
 - Svix and Hookdeck engineering blogs on webhook delivery architecture.
 - Node.js documentation: `crypto.createHmac` and `crypto.timingSafeEqual`.
+
+## Hands-on practice
+
+You will build both sides of a webhook: a sender that signs payloads and retries, and a receiver that verifies the signature, rejects replays and deduplicates events. This exercises HMAC verification, idempotent handling and fast acknowledgement.
+
+### Setup
+
+```bash
+mkdir webhook-lab && cd webhook-lab && npm init -y
+```
+
+Use `node:http`, `node:crypto`, `node:test` and `fetch`.
+
+### Steps
+
+1. Write the sender: `send(url, event, secret)` that signs `` `${timestamp}.${rawBody}` `` with HMAC-SHA256, and sends headers `X-Signature: sha256=<hex>`, `X-Timestamp` and `X-Event-Id`.
+2. Write the receiver: read the raw body as a `Buffer` (before any JSON parsing), recompute the HMAC and compare with `crypto.timingSafeEqual` (check lengths first).
+3. Reject timestamps older than 5 minutes with `400`.
+4. Deduplicate by `X-Event-Id` in a `Set` (or a SQLite/Postgres unique column if you prefer): a repeat gets `200` but is not processed again.
+5. Acknowledge fast: respond `202` immediately, then process from an in-memory queue.
+6. Add sender retries: on non-2xx or a timeout, retry with exponential backoff and jitter (1 s, 2 s, 4 s) up to 5 attempts, making the receiver fail the first two calls via a flag.
+7. Write tests: valid signature, tampered body, wrong secret, stale timestamp, duplicate delivery.
+
+### Done when
+
+- [ ] A tampered body or wrong secret returns `401` and is never processed.
+- [ ] Delivering the same event twice processes it once.
+- [ ] A receiver that fails twice is retried and eventually succeeds, with growing delays printed.
+- [ ] The receiver responds in well under a second even if processing takes 3 seconds.
+
+### Stretch
+
+- Support secret rotation by accepting two secrets during a window.
+- Add an SSRF guard to the sender that refuses URLs resolving to private IP ranges.

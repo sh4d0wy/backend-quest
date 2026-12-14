@@ -242,3 +242,36 @@ Handler checks the store for new events (none), then subscribes to notifications
 - AWS SQS documentation: "Amazon SQS short and long polling".
 - Socket.IO documentation: "How it works" (transports and upgrade mechanism).
 - MDN, `AbortSignal.timeout()` and `fetch` documentation.
+
+## Hands-on practice
+
+You will implement long polling for a message feed: the server holds a request open until something new arrives or a timeout fires, and the client loops using a cursor so no event is lost. This exercises hold-and-respond, timeouts and cursor-based delivery.
+
+### Setup
+
+```bash
+mkdir longpoll-lab && cd longpoll-lab && npm init -y
+```
+
+Only `node:http`, `node:events` and `fetch` are needed.
+
+### Steps
+
+1. Keep an in-memory array of events `{ id, text }` with an incrementing `id`, and an `EventEmitter` that fires on each append.
+2. Implement `GET /poll?after=<id>`: if events with `id > after` exist, respond at once with them. Otherwise wait for the emitter, or respond `204` after 20 seconds.
+3. On `req.on("close")` remove your listener, so abandoned clients do not leak.
+4. Implement `POST /events` to append an event.
+5. Write `client.js` that loops: call `/poll?after=<lastId>` with `AbortSignal.timeout(25000)`, print events, update `lastId`, and reconnect immediately (with a short backoff on errors).
+6. Use `curl` to POST 3 events quickly while the client is mid-poll, plus one event in the gap between two polls.
+
+### Done when
+
+- [ ] A POST made while a poll is open reaches the client within a few milliseconds.
+- [ ] An event posted between two polls is still delivered on the next call.
+- [ ] After killing a client, `emitter.listenerCount("event")` returns to 0.
+- [ ] An idle poll returns `204` after about 20 seconds and the client reconnects.
+
+### Stretch
+
+- Open 2,000 simultaneous pollers with a script and watch memory and the event loop.
+- Make the server respond with all events that arrived in the first 50 ms window as one batch.

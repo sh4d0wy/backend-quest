@@ -319,3 +319,36 @@ Broken object-level authorization, mass assignment, excessive data exposure, mis
 - Stripe API reference and "Designing robust and predictable APIs with idempotency" (Stripe blog).
 - OWASP API Security Top 10.
 - Martin Fowler, "Richardson Maturity Model".
+
+## Hands-on practice
+
+You will design and build a small `/notes` REST API with proper resource modeling and optimistic concurrency using ETags and `If-Match`. This exercises resource naming, the request/response contract and the lost-update problem.
+
+### Setup
+
+```bash
+mkdir rest-lab && cd rest-lab && npm init -y
+```
+
+Use `node:http`, `node:crypto`, `node:test` and `fetch`.
+
+### Steps
+
+1. First write down the design in `DESIGN.md`: the resources (`/notes`, `/notes/{id}`, `/notes/{id}/tags`), allowed methods, status codes, and the JSON shape, before any code.
+2. Implement the routes in memory, with `POST /notes` returning `201` and `Location`, and `GET /notes?tag=x&limit=10` filtering and limiting.
+3. Include a `version` integer per note and send `ETag: "<version>"` on `GET` and `PUT`.
+4. Require `If-Match` on `PUT` and `DELETE`: respond `428` if it is missing and `412` if it does not match the current ETag.
+5. Write a test where two clients read the same note, both edit, and the second `PUT` gets `412`, then re-reads and succeeds.
+6. Add `GET` caching: honor `If-None-Match` with `304`.
+
+### Done when
+
+- [ ] `DESIGN.md` uses plural nouns, no verbs in paths, and justifies each status code.
+- [ ] The lost-update test fails without `If-Match` support and passes with it.
+- [ ] `PUT` without `If-Match` returns `428`.
+- [ ] `GET` with a matching `If-None-Match` returns `304` with no body.
+
+### Stretch
+
+- Add `Link` headers for next and previous pages.
+- Describe in `DESIGN.md` how you would model a non-CRUD action such as "archive a note" and compare two options.

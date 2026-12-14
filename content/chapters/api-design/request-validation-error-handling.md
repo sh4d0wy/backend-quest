@@ -359,3 +359,35 @@ Decide and document the semantics. All-or-nothing is simplest: reject the whole 
 - Joyent, "Error Handling in Node.js" (operational vs programmer errors), and the Node.js best-practices repository's error-handling section.
 - Google Cloud API Design Guide, "Errors"; Microsoft REST API Guidelines, "Error condition responses".
 - Express documentation, "Error Handling".
+
+## Hands-on practice
+
+You will validate input at the boundary with a schema, and route every failure through one error handler that returns RFC 9457 Problem Details. This exercises boundary validation, error classification and safe error responses.
+
+### Setup
+
+```bash
+mkdir validation-lab && cd validation-lab && npm init -y
+npm i zod
+```
+
+### Steps
+
+1. Write a `node:http` server with `POST /users` and a helper `readJson(req)` that enforces a 100 KB body limit and rejects invalid JSON.
+2. Define a Zod schema: `email` (valid), `age` (integer 13 to 120), `name` (1 to 80 chars, trimmed), and `.strict()` so unknown fields are rejected.
+3. Create an `AppError` class with `status`, `type`, `title`, and optional `errors`, and subclasses or factories for validation (`422`), not found (`404`) and conflict (`409`).
+4. Write a single `handleError(err, res)` that emits `application/problem+json` with `type`, `title`, `status`, `detail` and an `errors` array of `{ field, message }` for validation failures.
+5. For unexpected errors (throw one deliberately in a route), log the stack server-side with a request id and return a generic `500` body that leaks nothing.
+6. Test with `node:test` and `fetch`: missing field, wrong type, extra field, bad JSON, oversize body, and the deliberate crash.
+
+### Done when
+
+- [ ] Every error response uses `application/problem+json` with the same top-level shape.
+- [ ] A body with three invalid fields returns all three errors in one response.
+- [ ] The `500` response contains no stack trace or internal message, but the log does, with the same request id.
+- [ ] A body larger than the limit is rejected before it is fully buffered.
+
+### Stretch
+
+- Add a batch endpoint `POST /users/batch` returning `207`-style per-item results.
+- Generate the validation messages in a second language chosen by `Accept-Language`.

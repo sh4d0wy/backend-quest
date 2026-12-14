@@ -346,3 +346,36 @@ JavaScript numbers are doubles and lose precision above 2^53. Libraries therefor
 - Buf documentation: breaking change detection and style guide.
 - Connect protocol (connectrpc.com) for browser-friendly gRPC-compatible RPC.
 - Google API Design Guide (cloud.google.com/apis/design), especially "Errors" and "Standard methods".
+
+## Hands-on practice
+
+You will define a service in a `.proto` file, implement a unary call and a server-streaming call in Node.js, and observe deadlines and status codes. This exercises the chapter's building blocks, call types and deadline propagation.
+
+### Setup
+
+```bash
+mkdir grpc-lab && cd grpc-lab && npm init -y
+npm i @grpc/grpc-js @grpc/proto-loader
+```
+
+### Steps
+
+1. Write `price.proto` with `service Prices { rpc GetPrice(PriceRequest) returns (PriceReply); rpc Watch(PriceRequest) returns (stream PriceReply); }`, a `symbol` string request, and `price` double plus `ts` int64 in the reply.
+2. Load it with `protoLoader.loadSync` and `grpc.loadPackageDefinition`, and write `server.js` implementing both methods on `127.0.0.1:50051` (insecure credentials are fine locally).
+3. In `GetPrice`, return `NOT_FOUND` (`grpc.status.NOT_FOUND`) for unknown symbols instead of a fake value.
+4. In `Watch`, write a new price every 500 ms until the client cancels, and clean up the timer on the `cancelled` event.
+5. Write `client.js` that calls `GetPrice` with a 1 second deadline (`{ deadline: Date.now() + 1000 }`), then `Watch` and prints five messages before calling `call.cancel()`.
+6. Add a server-side `setTimeout` of 2 s in `GetPrice` behind an env flag and confirm the client gets `DEADLINE_EXCEEDED`.
+7. Compare: send the same payload as JSON and as protobuf (`Type.encode(...).finish().length`) and print both byte sizes.
+
+### Done when
+
+- [ ] Unary call returns a price for a known symbol and `NOT_FOUND` for an unknown one.
+- [ ] The streaming call prints 5 updates, and the server stops its timer after cancel.
+- [ ] The slow handler produces `DEADLINE_EXCEEDED` on the client.
+- [ ] You can state the protobuf vs JSON size difference you measured.
+
+### Stretch
+
+- Add a client interceptor that attaches an `authorization` metadata entry and a server check that rejects calls without it with `UNAUTHENTICATED`.
+- Add a field to the proto (new number) and confirm an old client still works.

@@ -294,3 +294,36 @@ With enough users, all observable behaviors of your system will be depended on b
 - Microsoft REST API Guidelines: versioning section.
 - GitHub Docs: "API Versions" for REST.
 - Hyrum Wright, hyrumslaw.com.
+
+## Hands-on practice
+
+You will ship `GET /users/{id}` in two versions from one codebase, where v2 makes a breaking change (splits `name` into `firstName` and `lastName`), and announce v1's retirement with standard headers. This exercises versioning without duplicating the codebase and the deprecation lifecycle.
+
+### Setup
+
+```bash
+mkdir versioning-lab && cd versioning-lab && npm init -y
+```
+
+Only Node.js 24 built-ins are needed (`node:http`, `node:test`, `fetch`).
+
+### Steps
+
+1. Create a single internal `getUser(id)` that returns the newest shape: `{ id, firstName, lastName, email }`.
+2. Write two small presenters, `toV2(user)` (identity) and `toV1(user)` (adds `name: firstName + " " + lastName`, drops the new fields).
+3. Route `/v1/users/:id` and `/v2/users/:id` to the same handler with a different presenter. Also support `Accept: application/vnd.lab.v2+json` on `/users/:id` and pick the version from it.
+4. On every v1 response add `Deprecation: true`, `Sunset: <an HTTP date 90 days from now>` and a `Link: </v2/users/1>; rel="successor-version"` header.
+5. Add a `node:test` file with one test per version that pins the exact response shape (a snapshot of the keys) so an accidental change fails.
+6. Write `CHANGELOG.md` with an entry classifying each change as breaking or additive, using the chapter's list of what counts as breaking.
+
+### Done when
+
+- [ ] `curl -i localhost:3000/v1/users/1` shows `name` and the three deprecation headers.
+- [ ] `curl -i localhost:3000/v2/users/1` shows `firstName`/`lastName` and no deprecation headers.
+- [ ] Both versions call the same `getUser`, with no copy-pasted business logic.
+- [ ] Renaming a field in `toV1` makes a test fail.
+
+### Stretch
+
+- Log a per-version request counter and print it, to decide when v1 is safe to remove.
+- Return `410 Gone` with a Problem Details body for v1 after the sunset date (inject the clock for testing).

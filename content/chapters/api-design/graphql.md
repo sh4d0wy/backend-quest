@@ -371,3 +371,35 @@ Usually one HTTP request per operation (batching is optional). A GraphQL gateway
 - Apollo Federation docs and Production Ready GraphQL by Marc-Andre Giroux.
 - GitHub docs: "Rate limits and node limits for the GraphQL API".
 - OWASP GraphQL Cheat Sheet.
+
+## Hands-on practice
+
+You will reproduce the N+1 problem in a GraphQL schema, count the backend calls, and fix it with DataLoader. This exercises the chapter's section on resolvers, N+1 and batching.
+
+### Setup
+
+```bash
+mkdir graphql-lab && cd graphql-lab && npm init -y
+npm i graphql dataloader
+```
+
+### Steps
+
+1. Create fake data access functions that increment a counter: `getPosts()` and `getAuthorById(id)` (use an in-memory array, and `await` a short `setTimeout` to mimic latency).
+2. Build a schema with `graphql`'s `buildSchema`: `type Query { posts: [Post!]! }`, `type Post { id: ID!, title: String!, author: User! }`, `type User { id: ID!, name: String! }` with 50 posts by 5 authors.
+3. Execute `{ posts { title author { name } } }` with `graphql({ schema, source, rootValue })` (no HTTP server needed) and print the counter. You should see 1 + 50 calls.
+4. Add `getAuthorsByIds(ids)` that costs one counted call, create a per-request `DataLoader` that uses it, and put the loader in the `contextValue`.
+5. Re-run the query and confirm the counter drops to 2 (or 1 + 1).
+6. Add a depth limit: write a small check on the parsed query AST (`parse` from `graphql`) that rejects queries nested deeper than 5, and test it with `{ posts { author { posts { author { posts { title } } } } } }`.
+
+### Done when
+
+- [ ] Before the fix the counter shows about 51 calls; after it shows 2.
+- [ ] The loader is created per request, not at module level (explain why in a code comment).
+- [ ] The deep query is rejected before any resolver runs.
+- [ ] Results are returned in the same order as the requested ids.
+
+### Stretch
+
+- Add a query cost estimate (list fields multiply) and reject queries over a budget.
+- Make `author` nullable and show what a failed batch item does to the response `errors` array.

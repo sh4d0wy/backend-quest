@@ -243,3 +243,37 @@ The server calls the model with streaming enabled and writes each token chunk as
 - RFC 9110 on HTTP semantics and streaming responses; RFC 9113 for HTTP/2 stream limits.
 - nginx documentation on `proxy_buffering` and `X-Accel-Buffering`.
 - Documentation of any streaming LLM API (its "streaming" guide) for production SSE usage.
+
+## Hands-on practice
+
+You will build an SSE endpoint that streams events, survives reconnects with `Last-Event-ID`, and keeps connections alive with heartbeats. This exercises the wire format and resume semantics.
+
+### Setup
+
+```bash
+mkdir sse-lab && cd sse-lab && npm init -y
+```
+
+Use `node:http`, `fetch` and `curl`.
+
+### Steps
+
+1. Keep an in-memory log of events with incrementing ids and an `EventEmitter`.
+2. Implement `GET /stream`: send headers `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`, and flush them immediately with `res.flushHeaders()`.
+3. Format each event as `id: N\nevent: tick\ndata: {...}\n\n` and write it when the emitter fires.
+4. Read the `Last-Event-ID` request header and replay every event with a larger id before switching to live.
+5. Send a comment line `: ping\n\n` every 15 seconds, and clean up the interval and listener on `req.on("close")`.
+6. Test with `curl -N localhost:3000/stream`, then `curl -N -H "Last-Event-ID: 3" localhost:3000/stream`. Write a second small `fetch` client that reads `res.body` with a `TextDecoder` and parses events.
+7. Add a `retry: 2000` field once at the start and observe it in the output.
+
+### Done when
+
+- [ ] `curl -N` shows events as soon as you POST them to `/events`.
+- [ ] Reconnecting with `Last-Event-ID: 3` replays events 4 onward, with no duplicates and no gaps.
+- [ ] Closing the client removes its listener (verify the count).
+- [ ] Multi-line `data` is sent as multiple `data:` lines and reassembled by your parser.
+
+### Stretch
+
+- Put nginx in front with `docker run` and reproduce the buffering problem, then fix it with `X-Accel-Buffering: no`.
+- Stream a fake LLM response token by token and cancel it when the client disconnects.

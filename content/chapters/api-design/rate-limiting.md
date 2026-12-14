@@ -306,3 +306,36 @@ Rate limiting enforces a per-caller policy regardless of system health. Load she
 - IETF draft `draft-ietf-httpapi-ratelimit-headers` (RateLimit header fields) and RFC 6585 (defines 429).
 - nginx docs: `ngx_http_limit_req_module`.
 - Alex Xu, "System Design Interview", chapter "Design a Rate Limiter".
+
+## Hands-on practice
+
+You will implement a token bucket rate limiter as middleware, return proper `429` responses, and verify its behavior under a burst. This exercises the algorithm, per-key limits and what the client sees.
+
+### Setup
+
+```bash
+mkdir ratelimit-lab && cd ratelimit-lab && npm init -y
+```
+
+Only Node.js 24 built-ins are needed. The limiter takes the clock as a parameter so it can be tested without sleeping.
+
+### Steps
+
+1. Write `createLimiter({ capacity, refillPerSec, now = Date.now })` returning `take(key)` which gives `{ allowed, remaining, retryAfterSec }`. Store `{ tokens, last }` per key in a `Map` and refill lazily from elapsed time.
+2. Write `node:test` tests with a fake clock: a burst of `capacity` requests passes, the next fails, and after the right number of seconds exactly one more passes.
+3. Wrap it in a `node:http` server keyed by the `X-Api-Key` header (fall back to the remote IP).
+4. On rejection respond `429` with `Retry-After` and a JSON problem body; on every response add `RateLimit-Limit` and `RateLimit-Remaining`.
+5. Fire 30 requests in a loop with `fetch` against `capacity: 10, refillPerSec: 5` and print the status sequence.
+6. Prevent unbounded memory: evict idle keys with a periodic sweep, and test it.
+
+### Done when
+
+- [ ] The first 10 requests return `200` and the following ones `429` with a sensible `Retry-After`.
+- [ ] Two different API keys have independent budgets.
+- [ ] Unit tests pass without any real sleeping.
+- [ ] The key map does not grow forever under many unique keys.
+
+### Stretch
+
+- Move the state to Redis (`docker run -d -p 6379:6379 redis:7`) using a Lua script so check-and-decrement is atomic across two server processes.
+- Implement a sliding window counter and compare boundary behavior with a fixed window.

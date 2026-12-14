@@ -318,3 +318,36 @@ Both are allowed by the spec to carry a body but it has no defined semantics, an
 - RFC 5789 (PATCH), RFC 7396 (JSON Merge Patch), RFC 6902 (JSON Patch), RFC 9457 (Problem Details).
 - MDN Web Docs: "HTTP request methods" and "HTTP response status codes".
 - Stripe API docs: "Errors" and "Idempotent requests".
+
+## Hands-on practice
+
+You will build a small `/books` API where every route returns the correct method semantics and status code, and prove it with a table-driven test. This exercises the chapter's mapping of situations to methods and codes, and safe vs idempotent methods.
+
+### Setup
+
+```bash
+mkdir http-lab && cd http-lab && npm init -y
+```
+
+Use only `node:http`, `node:test` and `fetch`.
+
+### Steps
+
+1. Implement an in-memory `/books` collection with `GET /books`, `GET /books/:id`, `POST /books`, `PUT /books/:id`, `PATCH /books/:id`, `DELETE /books/:id`.
+2. Return `201` with a `Location` header on create, `204` with no body on delete, `404` for missing ids, `400` for malformed JSON, `422` for valid JSON that breaks a rule (for example empty title), and `409` for a duplicate ISBN.
+3. Return `405` with an `Allow` header for unsupported methods on a path, and `415` when `Content-Type` is not `application/json` on writes.
+4. Make `PUT` a full replace that creates when missing (`201`) or replaces (`200` or `204`), and make `DELETE` idempotent (decide what the second delete returns and justify it in a comment).
+5. Write a `node:test` table: each row is `[method, path, body, expectedStatus, expectedHeader]`. Add at least 15 rows.
+6. Use `curl -i -X OPTIONS` and `curl -I` to check `HEAD` and `OPTIONS` behavior.
+
+### Done when
+
+- [ ] All table rows pass.
+- [ ] Sending the same `PUT` twice leaves the same state; sending the same `POST` twice creates two books.
+- [ ] Every error response has a JSON body and the right status family (4xx vs 5xx).
+- [ ] A handler that throws unexpectedly yields `500`, not a hung request.
+
+### Stretch
+
+- Add `If-None-Match` support on `GET /books/:id` returning `304`.
+- Implement `PATCH` with JSON Merge Patch semantics (RFC 7396), where `null` removes a field.

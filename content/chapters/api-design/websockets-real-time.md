@@ -299,3 +299,37 @@ Rolling restart with draining: stop accepting new connections on a node, send a 
 - OWASP, "Testing WebSockets" and the Cross-Site WebSocket Hijacking article.
 - Discord engineering blog posts on scaling real-time infrastructure.
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (event streams and fan-out).
+
+## Hands-on practice
+
+You will build a small chat room over WebSockets with heartbeats and a slow-consumer guard, and see the client reconnect. This exercises the connection lifecycle, broadcast fan-out and backpressure.
+
+### Setup
+
+```bash
+mkdir ws-lab && cd ws-lab && npm init -y
+npm i ws
+```
+
+Node.js 24 includes a global `WebSocket` client, so the browser-style API works in test scripts.
+
+### Steps
+
+1. Create a `WebSocketServer` from `ws` on port 8080 that tracks sockets in a `Set` and broadcasts every received text message (JSON `{ user, text }`) to all open sockets.
+2. Add a heartbeat: every 10 seconds call `ws.ping()` and mark each socket `isAlive = false`; on `pong` set it true; terminate sockets that did not answer by the next round.
+3. Write `client.js` using the global `WebSocket` that sends a message on connect and prints what it receives, and reconnects with exponential backoff and jitter when closed.
+4. Reject connections with a missing or wrong `?token=` query by closing with code `1008` during the upgrade check (`verifyClient` or by handling the `upgrade` event).
+5. Add backpressure: before sending to a socket, skip it and log if `ws.bufferedAmount` is above 1 MB, then simulate a slow client with a paused socket and send big messages.
+6. Run 3 clients in separate terminals, kill the server, restart it, and watch them reconnect.
+
+### Done when
+
+- [ ] A message from one client appears in all others within milliseconds.
+- [ ] A client that disappears without closing (simulate with `kill -STOP`) is terminated by the heartbeat within about 20 seconds.
+- [ ] A connection without the token is refused.
+- [ ] Clients reconnect after a server restart without a thundering-herd burst (delays differ).
+
+### Stretch
+
+- Scale to two server processes and show that rooms break; then fix it with Redis pub/sub (`docker run -d -p 6379:6379 redis:7`).
+- Add a max message size and a per-connection rate limit; close offenders with code `1009` or `1008`.

@@ -355,3 +355,35 @@ Two legitimate operations can have identical bodies (paying the same merchant th
 - Brandur Leach, "Implementing Stripe-like Idempotency Keys in Postgres" (atomic phases and recovery points).
 - AWS Builders' Library, "Making retries safe with idempotent APIs" and "Timeouts, retries, and backoff with jitter".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (exactly-once and idempotence in stream processing).
+
+## Hands-on practice
+
+You will build `POST /payments` that is safe to retry using an `Idempotency-Key` header stored in Postgres, then attack it with concurrent duplicate requests. This exercises key storage, request fingerprinting and the in-flight race.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+mkdir idem-lab && cd idem-lab && npm init -y && npm i pg
+```
+
+### Steps
+
+1. Create tables: `payments(id serial primary key, amount int, created_at timestamptz default now())` and `idempotency_keys(key text primary key, request_hash text, status int, response jsonb, created_at timestamptz default now())`.
+2. Write a `node:http` server with `POST /payments` that requires an `Idempotency-Key` header (`400` if missing).
+3. On a new key, `INSERT ... ON CONFLICT DO NOTHING` the key row first; if you inserted it, do the work and store the response and status in the same transaction as the payment row.
+4. On a repeated key with the same body hash, return the stored status and body without inserting a payment. With a different body hash, return `422`.
+5. Handle the in-flight case: a duplicate that arrives while the first is still running must wait or return `409`, never create a second payment (add a `pg_sleep(2)` inside the handler to widen the window).
+6. Fire 10 identical requests concurrently with `Promise.all` and `fetch`, then run `SELECT count(*) FROM payments`.
+
+### Done when
+
+- [ ] Sending the same request twice with the same key returns the same body and creates one row.
+- [ ] 10 concurrent identical requests create exactly one payment.
+- [ ] Same key with a different body is rejected.
+- [ ] Killing the server mid-request and retrying does not leave a stuck key forever (describe your recovery rule).
+
+### Stretch
+
+- Add key expiry (24 hours) and a cleanup query.
+- Compare with using a unique business constraint instead of a key, and write down when each is better.
