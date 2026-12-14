@@ -302,3 +302,37 @@ Automatically merging accounts on email match enables account takeover if either
 - OpenID Connect Core 1.0 and Discovery 1.0 (openid.net/specs).
 - Aaron Parecki, *OAuth 2.0 Simplified* (oauth.com).
 - OWASP OAuth 2.0 and OIDC cheat sheets; `openid-client` and Auth.js docs.
+
+## Hands-on practice
+
+You will implement the Authorization Code flow with PKCE against a mock authorization server you write yourself, so you see the code, verifier, challenge and token exchange on the wire.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `as.js` on port 4000 with `GET /authorize` (takes `client_id`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256`) that immediately redirects to `redirect_uri?code=<random>&state=<state>` and stores `{ code, challenge }`.
+2. Add `POST /token` that takes `code`, `code_verifier`, `redirect_uri`. Verify `base64url(sha256(code_verifier)) === challenge`, delete the code (single use), and return `{ access_token, token_type: 'Bearer', expires_in: 300 }`.
+3. Create `client.js` on port 3000 with `GET /login`: generate `state` and a 43+ char `code_verifier` with `crypto.randomBytes`, derive the challenge, remember both in a cookie-less in-memory session, and redirect to `/authorize`.
+4. Add `GET /callback` in the client: check `state` matches, exchange the code with `fetch` against `/token`, and print the access token.
+5. Attack it: replay the same `code` a second time, send a wrong `code_verifier`, and send a wrong `state`. Each must fail.
+6. Write down in a comment in `client.js` what each of these protects against (CSRF, code interception, replay).
+
+### Done when
+
+- [ ] The happy path ends with an access token shown at `/callback`.
+- [ ] Reusing a code fails with `invalid_grant`.
+- [ ] A wrong verifier fails and a wrong `state` is rejected by the client.
+- [ ] You can state which attack each of `state` and PKCE blocks.
+
+### Stretch
+
+- Add an `id_token` as a signed JWT with `sub`, `aud`, `exp`, `nonce` and validate `nonce` in the client.
+- Restrict redirect URIs to an exact-match allow list on the authorization server.

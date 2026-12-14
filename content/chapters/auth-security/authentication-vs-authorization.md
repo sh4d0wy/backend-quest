@@ -242,3 +242,41 @@ Return identical responses and similar timing for "unknown user" and "wrong pass
 - NIST SP 800-63B, *Digital Identity Guidelines: Authentication and Lifecycle Management*.
 - Google, "Zanzibar: Google's Consistent, Global Authorization System" (USENIX ATC 2019).
 - W3C WebAuthn specification and passkeys.dev.
+
+## Hands-on practice
+
+You will build a small `node:http` API with a separate authentication step (who are you?) and authorization step (may you do this?), and verify that each failure produces the right status code.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `server.js` with two hard-coded users (`alice` is an `admin`, `bob` is a regular user) and static tokens `tok-alice` and `tok-bob` in a `Map`.
+2. Write `authenticate(req)` that reads the `Authorization: Bearer` header and returns the user or `null`. A missing or unknown token must produce 401.
+3. Add a notes store where each note has an `ownerId`. Implement `GET /notes/:id`, `DELETE /notes/:id`.
+4. Write `authorize(user, action, note)` as a separate function: owners may read and delete their notes, admins may read any note, only owners may delete.
+5. Return 401 when unauthenticated, 403 when authenticated but not allowed on a note the caller may know exists, and 404 when the note should be hidden from the caller. Pick one policy for other users' notes and write it in a comment.
+6. Test the matrix with curl:
+
+```bash
+curl -i -H 'Authorization: Bearer tok-bob' localhost:3000/notes/1
+```
+Try no token, bad token, owner, other user, and admin against both endpoints.
+
+### Done when
+
+- [ ] Your table of (caller, action) combinations produces the expected status for all of them, written in a comment or README.
+- [ ] `authenticate` and `authorize` are separate functions and `authorize` never reads headers.
+- [ ] No response reveals whether a hidden note exists to a caller who may not see it.
+
+### Stretch
+
+- Add a `PATCH /notes/:id` that lets admins edit but not delete, changing only `authorize`.
+- Log each denial with user id and action for auditing.

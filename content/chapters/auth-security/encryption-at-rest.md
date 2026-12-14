@@ -231,3 +231,37 @@ Do not use it for passwords (hash them), for data that must be queried heavily w
 - AWS docs: "AWS KMS concepts: envelope encryption" and the AWS Encryption SDK.
 - Google Tink documentation (misuse-resistant crypto API).
 - Node.js docs, `crypto.createCipheriv` and `crypto.randomBytes`.
+
+## Hands-on practice
+
+You will encrypt a field with AES-256-GCM using envelope encryption: a per-record data key encrypts the data, and a master key wraps the data key. Then you will rotate the master key without re-encrypting the data.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `vault.js`. Generate a 32-byte master key with `crypto.randomBytes(32)` and keep it in an environment variable as hex (`MASTER_KEY_V1`).
+2. Write `encrypt(plaintext)`: generate a random 32-byte data key and 12-byte IV, encrypt with `crypto.createCipheriv('aes-256-gcm', ...)`, and collect the auth tag from `cipher.getAuthTag()`.
+3. Wrap the data key with the master key (also AES-GCM, fresh IV) and return a JSON record `{ keyVersion, wrappedKey, iv, tag, ciphertext }`, all base64.
+4. Write `decrypt(record)` that unwraps the data key and decrypts, calling `decipher.setAuthTag(...)`.
+5. Tamper with one byte of `ciphertext` and confirm `decrypt` throws instead of returning garbage.
+6. Add `MASTER_KEY_V2` and write `rewrap(record)` that unwraps with V1 and wraps with V2, leaving `ciphertext` untouched. Confirm the old record decrypts after rewrap with only V2 configured.
+
+### Done when
+
+- [ ] Encrypting the same plaintext twice yields different ciphertexts.
+- [ ] A modified ciphertext or tag causes a decryption error.
+- [ ] After `rewrap`, the `ciphertext` field is byte-identical and the record decrypts with V2 only.
+- [ ] No key appears in the stored JSON in plaintext.
+
+### Stretch
+
+- Bind the record id as AAD (`cipher.setAAD`) and show that moving ciphertext to another record fails.
+- Time rewrapping 100,000 records versus re-encrypting them.

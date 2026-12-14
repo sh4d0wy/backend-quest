@@ -343,3 +343,37 @@ That one path is safe because React escapes interpolated strings. It is not proo
 - PortSwigger Web Security Academy: XSS and CSRF labs.
 - web.dev, "Trusted Types" and "Strict CSP" guides; RFC 6265bis (cookies, SameSite).
 - Helmet.js documentation for Express security headers.
+
+## Hands-on practice
+
+You will build two tiny pages on separate local origins: a vulnerable guestbook to exploit with stored XSS and then fix with output escaping and a CSP, and a cookie-authenticated transfer endpoint to attack with a forged cross-site form and then protect with SameSite and a CSRF token.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `bank.js` on port 3000 with `POST /login` setting a session cookie, `GET /` that renders a guestbook by inserting stored comments into HTML without escaping, and `POST /comment`.
+2. Post the comment `<img src=x onerror="alert(document.cookie)">`, reload `/`, and see it run. Make the cookie `HttpOnly` and confirm `document.cookie` no longer shows it.
+3. Fix XSS: write an `escapeHtml` function for `& < > " '` and use it for every output. Add the header `Content-Security-Policy: default-src 'self'; script-src 'self'` and re-test.
+4. Add `POST /transfer` that moves money based only on the session cookie and the form body.
+5. Create `evil.js` on port 4000 serving a page with an auto-submitting `<form method="POST" action="http://localhost:3000/transfer">`. Log in on port 3000, then open port 4000 and watch the transfer happen (the cookie is sent because `localhost` ports are same-site; set the cookie without `SameSite` to reproduce).
+6. Defend: set the cookie `SameSite=Lax` or `Strict` and add a per-session CSRF token checked from a hidden form field. Check the `Origin` header too. Re-run the attack.
+
+### Done when
+
+- [ ] The stored XSS payload executes before the fix and renders as inert text after.
+- [ ] With `HttpOnly`, `document.cookie` does not reveal the session.
+- [ ] The forged cross-site form changes state before the defense and is rejected after.
+- [ ] You can explain why `localhost:4000` and `localhost:3000` are same-site but different origins.
+
+### Stretch
+
+- Verify the CSP blocks inline scripts and read the violation in DevTools.
+- Replace the token check with a double-submit cookie and compare.

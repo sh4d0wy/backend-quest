@@ -233,3 +233,37 @@ Layered controls: `.gitignore` plus `.env.example`, pre-commit scanning (gitleak
 - HashiCorp Vault documentation: dynamic secrets and auth methods; AWS Secrets Manager rotation guide.
 - Kubernetes docs: "Good practices for Kubernetes Secrets" and encryption at rest.
 - GitHub docs: "About secret scanning" and "push protection".
+
+## Hands-on practice
+
+You will find and remove hardcoded secrets: build a small scanner for leaked keys, refactor an app to load secrets from the environment with startup validation, and implement zero-downtime rotation by accepting two keys.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `app/` with a `config.js` containing a hardcoded `const STRIPE_KEY = 'sk_live_abc123...'` and a `server.js` that uses it. Run `git init` and commit it to see how easily it ends up in history.
+2. Write `scan.js` that walks the directory with `node:fs` and flags lines matching regexes such as `sk_live_[A-Za-z0-9]{10,}`, `AKIA[0-9A-Z]{16}` and `password\s*=\s*['"]`. Run it and confirm it finds the leak.
+3. Refactor `config.js` to read `process.env.STRIPE_KEY` and crash at startup with a clear message listing every missing variable (not just the first).
+4. Run with `STRIPE_KEY=... node --env-file=.env server.js` and add `.env` to `.gitignore`. Make sure the config never logs secret values (log only names or the last 4 characters).
+5. Implement rotation: accept `API_SECRET_CURRENT` and `API_SECRET_PREVIOUS` when verifying an HMAC signature on incoming requests, and sign with current only. Show a request signed with the previous key still passes, then remove it and see it fail.
+6. Run `scan.js` again and confirm it is clean (except the git history, which you note needs rotating the key, not just deleting the line).
+
+### Done when
+
+- [ ] `scan.js` flags the original hardcoded secret and passes on the refactored code.
+- [ ] Starting without env vars fails fast and lists all missing names.
+- [ ] Signatures made with the previous key verify during rotation, and fail after it is removed.
+- [ ] Logs and error output contain no full secret values.
+
+### Stretch
+
+- Add a pre-commit hook that runs `scan.js` on staged files.
+- Load secrets from a file mounted at `/run/secrets/name` as Docker does and compare with env vars.

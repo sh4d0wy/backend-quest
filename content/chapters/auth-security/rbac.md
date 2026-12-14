@@ -258,3 +258,37 @@ Authenticate first to get a principal with roles, then use middleware or decorat
 - Kubernetes docs, "Using RBAC Authorization"; PostgreSQL docs, "Row Security Policies".
 - Open Policy Agent, AWS Cedar and OpenFGA documentation; the Google Zanzibar paper.
 - OWASP Authorization Cheat Sheet.
+
+## Hands-on practice
+
+You will build a role-based authorization layer for a small `node:http` API: roles map to permissions, routes declare the permission they need, and a table-driven `node:test` suite proves the matrix.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `rbac.js` exporting `ROLES = { viewer: [...], editor: [...], admin: [...] }` as permission strings like `article:read`, `article:write`, `user:manage`.
+2. Export `can(user, permission)`; a user may have several roles, and permissions are the union of them.
+3. Write `requirePermission(permission)` as a handler wrapper: 401 if there is no user, 403 if `can` is false.
+4. Create `server.js` with routes `GET /articles`, `POST /articles`, `DELETE /users/:id`, each protected, and identify the caller by an `X-User` header mapped to a hard-coded user list (fine for a lab only).
+5. Create `rbac.test.js` with `node:test` and a table of `[user, permission, expected]` rows covering every role against every permission, plus a user with two roles and an unknown role.
+6. Run `node --test` and make it pass. Then add a new role `auditor` (read-only plus `audit:read`) by editing only the role table, and extend the tests.
+
+### Done when
+
+- [ ] `node --test` passes with the full role-by-permission matrix.
+- [ ] Adding `auditor` required no change to route handlers.
+- [ ] An unknown role grants nothing rather than throwing.
+- [ ] Unauthenticated requests get 401 and authenticated-but-forbidden ones get 403.
+
+### Stretch
+
+- Add an ownership rule so editors can only delete their own articles, and note why this is outside plain RBAC.
+- Add role inheritance (`admin` includes `editor`) with a cycle check.

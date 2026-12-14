@@ -287,3 +287,38 @@ Because they bound the damage from theft and the staleness of claims: a stolen t
 - OWASP Session Management Cheat Sheet; OWASP JWT Cheat Sheet.
 - Auth0 blog, "Critical vulnerabilities in JSON Web Token libraries" (2015).
 - jose library docs (panva/jose) for modern JWT handling in Node.js.
+
+## Hands-on practice
+
+You will implement both approaches side by side in one `node:http` server and compare revocation: a server-side session store with an opaque cookie versus a signed stateless token you cannot easily revoke.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `server.js` with a hard-coded user and `POST /session/login` that creates a random session id (`crypto.randomUUID()`), stores it in a `Map`, and sets `Set-Cookie: sid=...; HttpOnly; SameSite=Lax; Path=/`.
+2. Add `GET /session/me` that reads the cookie and returns the user, and `POST /session/logout` that deletes the entry.
+3. Add `POST /jwt/login` that builds a JWT by hand: base64url header and payload (`sub`, `exp` in 5 minutes), signed with HMAC-SHA256 from `node:crypto`. Return it in JSON.
+4. Add `GET /jwt/me` that verifies the signature with `timingSafeEqual`, checks `exp`, and rejects `alg` values other than `HS256`.
+5. Test revocation: log out of the session and call `/session/me` with the old cookie (fails). Then there is no equivalent for the JWT: call `/jwt/me` with the old token and see it still works.
+6. Implement a denylist of `jti` values for JWTs and note what that does to the statelessness advantage.
+7. Tamper with the JWT payload (change `sub`) and confirm verification fails.
+
+### Done when
+
+- [ ] After logout the old session cookie is rejected immediately.
+- [ ] A tampered JWT or one with `alg: none` is rejected.
+- [ ] Before adding the denylist a logged-out JWT still works, and you can explain why.
+- [ ] The session cookie has `HttpOnly` and `SameSite` attributes visible in `curl -i`.
+
+### Stretch
+
+- Add short-lived JWT access tokens in front of the session as a hybrid.
+- Sign the JWT with RS256 using `crypto.generateKeyPairSync` so verifiers need only the public key.

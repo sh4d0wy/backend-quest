@@ -283,3 +283,49 @@ Resumption can send application data in the first flight, saving a round trip. T
 - RFC 6797, *HTTP Strict Transport Security*; RFC 8555, *ACME*; RFC 6962 / 9162, *Certificate Transparency*.
 - Ivan Ristic, *Bulletproof TLS and PKI*.
 - Node.js docs, `https`, `tls`, and "TLS (SSL)" certificate options.
+
+## Hands-on practice
+
+You will create a local certificate authority and a server certificate with `openssl`, serve a Node.js HTTPS server with it, and observe what the client verifies, including what happens when trust or hostname is wrong.
+
+### Setup
+
+Node.js 24 and `openssl` (preinstalled on most Linux and macOS systems).
+
+```bash
+node --version
+openssl version
+mkdir tls-lab && cd tls-lab
+```
+
+### Steps
+
+1. Create a CA:
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 30 -subj "/CN=Lab CA"
+```
+2. Create a server key and CSR for `localhost`, then sign it with the CA, including a SAN:
+
+```bash
+openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=localhost"
+printf 'subjectAltName=DNS:localhost' > san.ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 30 -extfile san.ext
+```
+3. Write `server.js` using `node:https` `createServer({ key, cert }, handler)` listening on 8443 that responds with the negotiated protocol from `req.socket.getProtocol()`.
+4. Write `client.js` using `https.get` with `ca: fs.readFileSync('ca.crt')` and print the response. It should succeed.
+5. Run the client without the `ca` option and note the error code (it should be a self-signed or unable-to-verify error).
+6. Request `https://127.0.0.1:8443` with the `ca` set and note the hostname mismatch error.
+7. Inspect the handshake: `openssl s_client -connect localhost:8443 -CAfile ca.crt -tls1_3 </dev/null` and find the protocol, cipher and verify result.
+
+### Done when
+
+- [ ] The client with the CA succeeds and reports `TLSv1.3`.
+- [ ] Without the CA, the client fails with a certificate verification error.
+- [ ] Using the IP address fails with a hostname/altname error, and you can explain why the SAN matters.
+- [ ] `openssl s_client` prints `Verify return code: 0 (ok)` when given the CA.
+
+### Stretch
+
+- Force the server to `maxVersion: 'TLSv1.2'` and compare the `s_client` output.
+- Add mutual TLS: require a client certificate with `requestCert: true` and `rejectUnauthorized: true`.

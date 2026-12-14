@@ -319,3 +319,37 @@ String equality may exit at the first mismatching byte, so response time can lea
 - Provos and Mazieres, "A Future-Adaptable Password Scheme" (the bcrypt paper).
 - Colin Percival, "Stronger Key Derivation via Sequential Memory-Hard Functions" (scrypt).
 - Node.js docs, `crypto.scrypt` and `crypto.timingSafeEqual`.
+
+## Hands-on practice
+
+You will measure how slow hashing should be: benchmark `crypto.scrypt` with different cost parameters, build `hashPassword` and `verifyPassword`, and implement rehash-on-login when parameters are upgraded.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `pw.js` and benchmark `crypto.scrypt` (promisified) with `N` of 2**12, 2**14, 2**16 and `r=8, p=1`; print milliseconds per hash. Choose the `N` that takes roughly 100 ms on your machine.
+2. Write `hashPassword(pw)` returning a self-describing string `scrypt$N$r$p$<salt b64>$<hash b64>` using a fresh 16-byte salt from `crypto.randomBytes`.
+3. Write `verifyPassword(pw, stored)` that parses the string, recomputes the hash with the stored parameters, and compares with `crypto.timingSafeEqual`.
+4. Hash the same password twice and confirm the stored strings differ but both verify.
+5. Create a legacy hash with a lower `N` (2**12). Write `login(pw, stored)` that on successful verify checks `needsRehash(stored)` against current parameters and returns a new stored string when the cost is outdated.
+6. Time a brute-force loop of 1,000 guesses against your hash and extrapolate how long a 1-million-word dictionary takes.
+
+### Done when
+
+- [ ] Two hashes of the same password differ, and both verify.
+- [ ] A wrong password and a tampered stored string both return false without throwing.
+- [ ] Logging in with the legacy hash returns an upgraded hash with the new `N`.
+- [ ] Your benchmark output is recorded in a comment with the `N` you chose.
+
+### Stretch
+
+- Add a pepper from an environment variable using HMAC-SHA256 before scrypt.
+- Compare against plain `sha256` and report how many more guesses per second it allows.

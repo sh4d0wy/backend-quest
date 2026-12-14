@@ -177,3 +177,43 @@ No, if it can only perform harmless, narrow actions (create a payment token, loa
 - Stripe docs, "API keys" and "Restricted API keys".
 - GitHub docs, "About secret scanning" and token prefixes (GitHub blog, "Behind GitHub's new authentication token formats").
 - Google Cloud docs, "Best practices for managing API keys".
+
+## Hands-on practice
+
+You will build a tiny `node:http` API that issues, verifies and revokes API keys the way the chapter describes: a prefixed random key shown once, only a hash stored, and constant-time comparison on lookup.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `server.js` with an in-memory `Map` of key records: `{ id, prefix, hash, scopes, revokedAt }`.
+2. Implement `POST /keys`: generate `sk_live_` + 32 bytes from `crypto.randomBytes` (base64url), store only `sha256(key)`, and return the full key in the response exactly once.
+3. Implement an `authenticate(req)` helper that reads `Authorization: Bearer <key>`, hashes it, looks it up by hash, and compares with `crypto.timingSafeEqual` on equal-length buffers.
+4. Add `GET /data` (requires scope `read`) and `POST /data` (requires scope `write`); return 401 for missing or unknown keys and 403 for a valid key lacking the scope.
+5. Add `DELETE /keys/:id` to revoke, and make `authenticate` reject revoked keys immediately.
+6. Exercise it with curl:
+
+```bash
+curl -s -XPOST localhost:3000/keys -d '{"scopes":["read"]}'
+curl -s -H 'Authorization: Bearer <key>' localhost:3000/data
+```
+7. Dump the `Map` to the console and confirm no plaintext key appears anywhere in it.
+
+### Done when
+
+- [ ] The full key is returned only by `POST /keys` and never again, and the store holds only hashes.
+- [ ] A read-only key gets 403 on `POST /data` but 200 on `GET /data`.
+- [ ] A revoked key returns 401 on the very next request.
+- [ ] A missing header and a wrong key return the same 401 body.
+
+### Stretch
+
+- Add a short visible `prefix` plus last-4 so users can identify keys in a list endpoint without exposing them.
+- Add a per-key rate limit of 5 requests per 10 seconds.

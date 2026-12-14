@@ -279,3 +279,43 @@ It limits what the attacker can do with the query. A user with only DML rights o
 - PortSwigger Web Security Academy, "SQL injection" labs (hands-on, free).
 - node-postgres docs, "Queries" (parameterized queries); mysql2 docs on prepared statements.
 - Use The Index, Luke, "Bind parameters" (performance and security).
+
+## Hands-on practice
+
+You will attack your own deliberately vulnerable login endpoint against a local Postgres, exploit it with a classic payload, then fix it with parameterized queries and confirm the attack fails.
+
+### Setup
+
+Node.js 24, Docker, and the `pg` package.
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+mkdir sqli-lab && cd sqli-lab && npm init -y && npm i pg
+docker exec -i pg psql -U postgres -c "CREATE TABLE users(id serial primary key, name text, password text); INSERT INTO users(name,password) VALUES ('alice','s3cret'),('bob','hunter2');"
+```
+
+### Steps
+
+1. Write `vuln.js` with `node:http` and `pg`. Implement `GET /login?name=&password=` that builds the SQL by string concatenation: `` `SELECT * FROM users WHERE name='${name}' AND password='${password}'` ``.
+2. Confirm normal behavior: a correct login returns the user and a wrong one returns nothing.
+3. Exploit it with curl, URL-encoding the payload `' OR '1'='1' --` in `name`:
+
+```bash
+curl -G 'localhost:3000/login' --data-urlencode "name=alice' --" --data-urlencode 'password=x'
+```
+4. Try a UNION payload to dump the whole `users` table in the response.
+5. Copy to `safe.js` and rewrite with `client.query('SELECT * FROM users WHERE name = $1 AND password = $2', [name, password])`.
+6. Replay every payload against `safe.js` and confirm none returns rows.
+7. Add a `GET /users?sort=` endpoint to `safe.js` and handle the column name with an allow list, since identifiers cannot be parameterized.
+
+### Done when
+
+- [ ] The vulnerable endpoint logs in as alice without her password.
+- [ ] The UNION payload returns data from the table through your own endpoint.
+- [ ] The same payloads against `safe.js` return no rows.
+- [ ] `sort=name; DROP TABLE users` is rejected by the allow list.
+
+### Stretch
+
+- Connect as a restricted Postgres role with only `SELECT` on `users` and show the damage a successful injection can do is reduced.
+- Log the queries and spot the attack in the logs.

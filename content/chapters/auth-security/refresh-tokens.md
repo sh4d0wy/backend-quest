@@ -178,3 +178,37 @@ Without rotation the thief refreshes until the token expires or is manually revo
 - RFC 6749 section 1.5 and section 6 (refresh tokens); RFC 9700 (OAuth security BCP, rotation and sender-constraining).
 - RFC 9449 *OAuth 2.0 Demonstrating Proof of Possession (DPoP)*.
 - Auth0 docs, "Refresh Token Rotation"; OWASP Session Management Cheat Sheet.
+
+## Hands-on practice
+
+You will implement refresh token rotation with reuse detection: short-lived access tokens, single-use refresh tokens stored hashed, and a token family that is revoked when an old refresh token is replayed.
+
+### Setup
+
+Node.js 24 only (built-ins `node:http`, `node:crypto`, `fetch`); no packages needed.
+
+```bash
+node --version   # v24.x
+mkdir lab && cd lab
+```
+
+### Steps
+
+1. Create `auth.js` with an in-memory `families` Map: `familyId -> { userId, currentHash, revoked }`.
+2. Implement `login(userId)`: create a family, issue an access token (a signed value using HMAC from `node:crypto`, `exp` 60 seconds) and a random refresh token `familyId.secret`, storing `sha256(secret)` as `currentHash`.
+3. Implement `refresh(token)`: split the token, look up the family, reject if revoked, compare the hash in constant time, then rotate by issuing a new secret and replacing `currentHash`.
+4. On a hash mismatch for an existing family (a reuse of an old token), set `revoked = true` and reject.
+5. Expose `POST /login` and `POST /refresh` with `node:http` and drive them with curl or a `fetch` script.
+6. Simulate theft: refresh once to get token B, then replay the original token A. Then try token B. Both must now fail.
+
+### Done when
+
+- [ ] A refresh returns a new refresh token and the old one stops working.
+- [ ] Replaying an already rotated token revokes the whole family, so even the latest token fails.
+- [ ] Only hashes of refresh secrets are stored.
+- [ ] Expired access tokens are rejected and refreshed successfully through `/refresh`.
+
+### Stretch
+
+- Add a grace window of a few seconds for concurrent refreshes from the same client.
+- Add an absolute lifetime of the family (for example 30 days) independent of rotation.
