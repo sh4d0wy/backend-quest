@@ -283,3 +283,33 @@ Partition count is a fixed property of a topic and keys map by `hash % partition
 - Mirrokni, Thorup, Zadimoghaddam, *Consistent Hashing with Bounded Loads*.
 - *Designing Data-Intensive Applications*, chapter 6 (partitioning, rebalancing strategies).
 - Related chapters: [sharding and partitioning](/chapters/sharding-partitioning), [distributed caching](/chapters/distributed-caching), [load balancing](/chapters/load-balancing), [quorum](/chapters/quorum).
+
+## Hands-on practice
+
+You will implement a consistent hash ring with virtual nodes and measure how many keys move when a node is added, compared with plain `hash % N`. This exercises the central claim of the chapter: adding or removing a node should only remap about `1/N` of the keys.
+
+### Setup
+
+- Node.js 24, no dependencies. Create `ring.js` and `ring.test.js` (run with `node --test`).
+- Use `node:crypto` for hashing: `createHash('md5').update(s).digest().readUInt32BE(0)`.
+
+### Steps
+
+1. Write `class Ring { constructor(vnodes = 100) {} addNode(name) {} removeNode(name) {} getNode(key) {} }`.
+2. Store sorted `[hash, nodeName]` points, with `vnodes` points per node (hash `name#i`). Look up a key with binary search for the first point `>=` the key hash, wrapping to index 0.
+3. Generate 100,000 keys (`user:0` ... `user:99999`) and assign them with a 4-node ring. Count keys per node and print the spread (max/min ratio).
+4. Add a fifth node and count how many keys changed owner. Do the same with `hash(key) % 4` going to `% 5`.
+5. Rerun step 3 with `vnodes = 1`, `10`, `100`, `500` and tabulate the load imbalance.
+6. Remove a node and check that only that node's keys move, and that they spread across the survivors instead of landing on one neighbor.
+
+### Done when
+
+- [ ] Adding the fifth node moves roughly 20% of keys on the ring, versus about 80% with modulo.
+- [ ] With 100 vnodes the heaviest node holds less than 1.3x the lightest node's keys; with 1 vnode it clearly does not.
+- [ ] `getNode` returns the same node for the same key across runs and across `Ring` instances built in a different insertion order.
+- [ ] A `node --test` test covers wrap-around (a key hashing above the last point).
+
+### Stretch
+
+- Add weighted nodes (a node with twice the capacity gets twice the vnodes) and verify the share.
+- Implement `getNodes(key, 3)` returning three distinct physical nodes for replication.

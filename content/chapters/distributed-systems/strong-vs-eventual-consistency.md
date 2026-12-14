@@ -244,3 +244,32 @@ Monitor replication lag (seconds or log positions), expose it as a metric with a
 - Peter Bailis, *Highly Available Transactions* and the Jepsen consistency map at jepsen.io.
 - Shapiro et al., *Conflict-free Replicated Data Types* (2011).
 - Related chapters: [CAP theorem](/chapters/cap-theorem), [quorum](/chapters/quorum), [replication](/chapters/replication), [cache consistency](/chapters/cache-consistency).
+
+## Hands-on practice
+
+You will simulate a primary with an asynchronously replicated read replica, produce a read-your-writes violation, and then fix it with two techniques. This exercises the practical anomalies of eventual consistency and how session guarantees mitigate them.
+
+### Setup
+
+- Node.js 24, no dependencies. One file `lag.js`; run with `node lag.js`.
+
+### Steps
+
+1. Create a `Primary` and a `Replica`, each with a `Map` and a monotonically increasing `version`. Writes go to the primary, which sends them to the replica after a configurable delay (`setTimeout`, default 500 ms).
+2. Write a client that writes `profile=v2` to the primary and immediately reads from the replica. Print what it sees and how often it is stale over 20 attempts.
+3. Technique 1, read-your-writes: the client remembers the version returned by its write and the read sends `minVersion`; if the replica is behind, it falls back to the primary.
+4. Technique 2, sticky reads: for 2 seconds after a write, the client reads only from the primary.
+5. Create a monotonic-reads violation: two replicas with different lag, a client alternating between them sees the value go new then old. Fix it by pinning the client to one replica or sending a `minVersion`.
+6. Measure the extra load on the primary caused by each fix when 90% of operations are reads.
+
+### Done when
+
+- [ ] Without fixes the client frequently reads its own old value right after writing.
+- [ ] With `minVersion` fallback the client never sees a stale version of its own write.
+- [ ] You can reproduce and then eliminate a read that goes backwards in time.
+- [ ] You can state the cost of each fix in terms of primary load or latency.
+
+### Stretch
+
+- Implement two writers updating the same key on two primaries and resolve with last-writer-wins; find a case where it loses an update.
+- See [quorum](/chapters/quorum) and make reads consult a majority instead of using `minVersion`.

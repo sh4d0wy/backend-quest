@@ -227,3 +227,33 @@ They are long-lived, so connection counts drift as instances scale. Use least co
 - Michael Mitzenmacher, *The Power of Two Choices in Randomized Load Balancing*.
 - Google SRE Book, chapters "Load Balancing in the Datacenter" and "Addressing Cascading Failures".
 - Related chapters: [horizontal vs vertical scaling](/chapters/horizontal-vs-vertical-scaling), [consistent hashing](/chapters/consistent-hashing), [health checks](/chapters/health-checks), [API gateway](/chapters/api-gateway).
+
+## Hands-on practice
+
+You will write a reverse proxy with `node:http` that supports round-robin and least-connections, put it in front of three backends of different speeds, and compare behavior under load. This exercises why algorithm choice matters once backends are not identical.
+
+### Setup
+
+- Node.js 24, no dependencies. Files: `backend.js`, `lb.js`, `load.js`.
+- Backends: `PORT=6001 DELAY=20`, `PORT=6002 DELAY=20`, `PORT=6003 DELAY=300` (each waits `DELAY` ms before answering with its port).
+
+### Steps
+
+1. In `lb.js` keep an array of targets with `{ port, active: 0, healthy: true }`.
+2. Implement `pickRoundRobin()` and `pickLeastConnections()`, and select with the env var `ALGO`.
+3. Proxy each request with `fetch`, incrementing `active` before and decrementing in a `finally` block. Return the backend's body plus an `x-backend` header.
+4. Add health checking: probe `/health` every second and skip unhealthy targets; return `503` if none are healthy.
+5. In `load.js` send 300 requests at concurrency 30 and count responses per backend plus total time and p95 latency.
+6. Run under both algorithms, then kill backend 6001 mid-run and note what the client sees.
+
+### Done when
+
+- [ ] Round-robin sends an almost equal number of requests to all three backends, including the slow one.
+- [ ] Least-connections sends clearly fewer requests to the slow backend and has a lower p95.
+- [ ] A killed backend is removed from rotation within about a second, with only a few failed requests.
+- [ ] You can explain from your numbers when round-robin is good enough.
+
+### Stretch
+
+- Add weighted round-robin and sticky routing by hashing a `user` header (see [consistent hashing](/chapters/consistent-hashing)).
+- Retry once on a different backend for `GET` requests that fail.

@@ -260,3 +260,33 @@ Use TTLs so no lock is held forever, acquire locks in a global order, avoid nest
 - ZooKeeper recipes (locks) and etcd `concurrency` package docs.
 - PostgreSQL docs: explicit locking, advisory locks, `SKIP LOCKED`.
 - Related chapters: [leader election and consensus](/chapters/leader-election-consensus), [optimistic vs pessimistic locking](/chapters/optimistic-vs-pessimistic-locking), [idempotency](/chapters/idempotency), [CAP theorem](/chapters/cap-theorem).
+
+## Hands-on practice
+
+You will build a Redis lock with a TTL, show how a paused client can wrongly believe it still holds the lock, and then fix it with a fencing token checked by the resource. This exercises the chapter's main warning: a lock with a lease is not safe on its own without fencing.
+
+### Setup
+
+- Node.js 24 and Docker. Start Redis: `docker run -d --name redis -p 6379:6379 redis:7`.
+- In a folder `lock-lab`: `npm init -y && npm i redis`. Files: `lock.js`, `storage.js`, `client.js`.
+
+### Steps
+
+1. In `lock.js`, acquire with `SET lock:job <token> NX PX 2000` where `token` is a random UUID. Release with a Lua script that deletes the key only if its value equals your token.
+2. Write a `storage.js` HTTP server that holds a file-like value and accepts `PUT /data` with a body. At first it accepts every write.
+3. In `client.js`, acquire the lock, then simulate a long pause (`await sleep(3000)`, longer than the TTL), then write to storage. Start a second client during the pause that acquires the (now expired) lock and writes.
+4. Observe that the stale client overwrites the newer client's data. Record the order of events in a short log.
+5. Add a fencing token: use `INCR fence:job` on every successful acquire and send the number with each `PUT`. Make storage remember the highest token seen and reject lower ones with `409`.
+6. Rerun the scenario and confirm the stale write is now rejected.
+
+### Done when
+
+- [ ] Two clients never both succeed in `SET NX` while the first lock is unexpired.
+- [ ] Releasing with the wrong token does not delete another client's lock.
+- [ ] Without fencing, the paused client's late write lands; with fencing it gets `409`.
+- [ ] Your log shows the token numbers for both clients.
+
+### Stretch
+
+- Add a renewal loop that extends the TTL while the work runs, and explain why it still does not remove the need for fencing.
+- Compare with a Postgres advisory lock (`SELECT pg_try_advisory_lock(42)`) and note what happens when the client dies.

@@ -240,3 +240,33 @@ Use a Kubernetes Lease, an etcd/ZooKeeper lease, or a database row lock, with a 
 - Fischer, Lynch, Paterson, "Impossibility of Distributed Consensus with One Faulty Process" (FLP).
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 9.
 - etcd documentation: concurrency/election API; ZooKeeper recipes.
+
+## Hands-on practice
+
+You will implement a small lease-and-term leader election among three Node processes using only HTTP, then kill the leader and observe a new election. This exercises terms, majority votes and heartbeats from the chapter, and why a stale leader must step down.
+
+### Setup
+
+- Node.js 24, no dependencies. One file `node.js`.
+- Run three copies: `ID=1 PORT=5001 PEERS=5002,5003 node node.js`, and likewise for the other two.
+
+### Steps
+
+1. Each node starts as a follower with `term = 0` and `votedFor = null`, and an election timeout chosen randomly between 1500 and 3000 ms.
+2. Implement `POST /vote` taking `{ term, candidateId }`: grant if `term` is greater than yours (update your term) or equal and you have not voted for someone else; otherwise refuse.
+3. When the election timeout fires with no heartbeat, become a candidate: increment `term`, vote for yourself, and ask peers for votes. A majority (2 of 3) makes you leader.
+4. A leader sends `POST /heartbeat { term, leaderId }` every 500 ms; followers reset their timer and adopt the term. A node that sees a higher term in any message steps down to follower.
+5. Print one line per state change: `node 2 term 4 -> leader`.
+6. Kill the leader, watch a new leader appear, then restart the old one and check it rejoins as a follower. Also kill two nodes and confirm no leader is elected.
+
+### Done when
+
+- [ ] Exactly one leader exists per term across all runs you try.
+- [ ] After the leader is killed, a new leader appears within a few seconds with a higher term.
+- [ ] A restarted old leader steps down when it sees the higher term.
+- [ ] With only one of three nodes alive, nobody becomes leader.
+
+### Stretch
+
+- Add a `/pause` endpoint that freezes the leader's heartbeats for 5 seconds, and verify the old leader steps down upon resuming.
+- Run five nodes and test that two failures are tolerated while three are not.

@@ -236,3 +236,33 @@ Scheduled game days, chaos experiments with a controlled blast radius, regular r
 - Netflix Tech Blog: Chaos Monkey and "The Netflix Simian Army".
 - Hayashibara et al., "The phi accrual failure detector".
 - Michael Nygard, *Release It!*, stability patterns.
+
+## Hands-on practice
+
+You will put a small health-checking proxy in front of a primary and a standby backend, kill the primary, and measure how long clients see errors before traffic moves. This exercises failure detection and failover: the detection threshold decides how fast you recover and how often you fail over by mistake.
+
+### Setup
+
+- Node.js 24, no dependencies. Create `backend.js`, `proxy.js`, `probe.js`.
+- Start backends: `PORT=4001 node backend.js` and `PORT=4002 node backend.js`; each returns its port from `GET /` and `200` from `GET /health`.
+
+### Steps
+
+1. In `proxy.js` listen on 4000 and forward requests to the current target using `fetch` with a 500 ms timeout.
+2. Every 500 ms call `/health` on the primary (4001). Count consecutive failures; mark it down after `FAIL_THRESHOLD` (start with 3) and switch to 4002.
+3. Mark the primary up again after `RECOVER_THRESHOLD` consecutive successes (start with 2), and fail back.
+4. Write `probe.js`, which calls `http://localhost:4000/` every 100 ms and prints a timestamped line with status and responding port.
+5. Run the probe, kill the primary with Ctrl+C, and note the window of errors and the time to the first response from 4002.
+6. Restart the primary and see when traffic returns. Then try `FAIL_THRESHOLD=1` and make the primary slow (`setTimeout` of 700 ms in `/health` for a few seconds) to trigger a false failover.
+
+### Done when
+
+- [ ] The probe shows an error window of roughly `interval x threshold` plus the timeout, not an indefinite outage.
+- [ ] After the primary dies, all responses come from port 4002.
+- [ ] After recovery, traffic returns only after the recovery threshold is met (no flapping).
+- [ ] You can show a run where a too-sensitive threshold caused an unnecessary failover.
+
+### Stretch
+
+- Retry idempotent `GET`s once against the standby so clients never see the gap.
+- Add a circuit breaker that stops sending to a backend after repeated timeouts.

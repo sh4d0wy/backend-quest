@@ -330,3 +330,32 @@ Correlation id on every message, a saga-state table or workflow-engine UI, metri
 - Microsoft Azure Architecture Center: "Saga distributed transactions pattern" and "Compensating Transaction pattern".
 - Temporal documentation: "Saga pattern made easy" and the AWS Step Functions saga workshop.
 - Pat Helland, "Life beyond Distributed Transactions: an Apostate's Opinion".
+
+## Hands-on practice
+
+You will build an order saga with three steps (reserve stock, charge payment, create shipment), each with a compensating action, and inject failures at each step to see that the system always ends in a consistent state. This exercises orchestrated sagas, compensations and idempotent steps.
+
+### Setup
+
+- Node.js 24, no dependencies. Files: `saga.js`, `services.js`, `saga.test.js` (run with `node --test`).
+
+### Steps
+
+1. In `services.js`, create three in-memory services, each with `do(orderId)` and `undo(orderId)`. Stock tracks a quantity, payment tracks a balance, shipping tracks a list. Add a `failAt` option that makes a step throw.
+2. Make every `do` and `undo` idempotent by keying on `orderId` (calling twice has the same effect as once).
+3. In `saga.js`, write `runSaga(orderId, steps)` that runs steps in order, records each completed step in a log array, and on failure runs `undo` for the completed steps in reverse order.
+4. Make a compensation failure retry up to 3 times with a short delay, then mark the saga `needs-attention` rather than silently dropping it.
+5. Write tests that fail each of the three steps in turn and assert the final stock, balance and shipments equal their starting values.
+6. Simulate a crash: persist the log to a JSON file after each step, kill the run midway, and write `recover()` which reads the log and continues compensating.
+
+### Done when
+
+- [ ] A successful run leaves stock reduced, payment charged and one shipment.
+- [ ] Failing at any step leaves all services in their starting state.
+- [ ] Running `undo` twice for the same order changes nothing the second time.
+- [ ] `recover()` finishes an interrupted saga from the persisted log.
+
+### Stretch
+
+- Add a semantic lock (an `order pending` flag) and show what a concurrent reader sees mid-saga.
+- Implement the same flow as choreography with `EventEmitter` and compare how hard it is to follow.

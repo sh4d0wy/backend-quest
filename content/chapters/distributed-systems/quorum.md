@@ -181,3 +181,32 @@ So that W + R > N (7 > 6) and W > N/2 (4 > 3), meaning two writes also overlap a
 - Apache Cassandra docs: consistency levels, read repair, hinted handoff.
 - Howard et al., "Flexible Paxos: Quorum intersection revisited".
 - Verbitski et al., "Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases".
+
+## Hands-on practice
+
+You will build a five-replica in-process key-value store with configurable `N`, `W` and `R`, inject replica failures, and check when reads see the latest write. This exercises the quorum rule: when `R + W > N` read and write sets overlap, otherwise stale reads are possible.
+
+### Setup
+
+- Node.js 24, no dependencies. Files: `replicas.js` and `quorum.test.js` (run with `node --test`).
+
+### Steps
+
+1. Model a replica as `{ id, up: true, data: new Map() }` where each value is `{ value, version }`.
+2. Write `write(key, value, W)`: pick a new version (a global counter), send to all `up` replicas, but only wait for the first `W` to be chosen as acknowledgers (pick them at random to emulate the others being slow). Fail if fewer than `W` are up.
+3. Write `read(key, R)`: query `R` random `up` replicas and return the value with the highest version. Fail if fewer than `R` are up.
+4. Add `readRepair` as an option: after a read, write the newest value back to the stale replicas that responded.
+5. Run 10,000 write-then-read pairs with `N=5` for `(W,R)` in `(1,1)`, `(3,3)`, `(2,2)`, `(5,1)`, `(1,5)`, and count how often the read returns the latest version.
+6. Kill replicas one at a time with `(W,R) = (3,3)` and find the point where reads or writes start failing.
+
+### Done when
+
+- [ ] Configurations with `R + W > 5` never return a stale value in your simulation.
+- [ ] `(1,1)` and `(2,2)` produce measurable stale reads; you have the percentages.
+- [ ] With `(3,3)` the system tolerates two down replicas, and fails on the third.
+- [ ] Turning on read repair reduces stale reads for `(2,2)` over repeated reads.
+
+### Stretch
+
+- Add sloppy quorum: when replicas are down, write to substitute replicas and show that the overlap guarantee is lost.
+- Compare latency by modelling each replica with a random delay and waiting for the `W`th fastest.

@@ -193,3 +193,34 @@ A 3-node side can elect a leader and commit; the 2-node side cannot reach a majo
 - Daniel Abadi, *Consistency Tradeoffs in Modern Distributed Database System Design* (PACELC, 2012).
 - Martin Kleppmann, *Please stop calling databases CP or AP* (blog), and *DDIA* chapters 5, 7 and 9.
 - Related chapters: [strong vs eventual consistency](/chapters/strong-vs-eventual-consistency), [quorum](/chapters/quorum), [leader election and consensus](/chapters/leader-election-consensus), [replication](/chapters/replication).
+
+## Hands-on practice
+
+You will run a three-node key-value store as three Node processes on different ports, cut one node off from the others, and watch what the store does in two modes: CP (refuse writes it cannot replicate to a majority) and AP (accept the write locally and reconcile later). This exercises the core choice in the CAP theorem: during a partition you give up either consistency or availability.
+
+### Setup
+
+- Node.js 24, no dependencies. Create a folder `cap-lab` with one file `node.js`.
+- Start nodes with `PORT=3001 PEERS=3002,3003 MODE=cp node node.js`, and likewise for 3002 and 3003.
+
+### Steps
+
+1. Each node keeps a `Map` of `key -> { value, version }` and exposes `PUT /kv/:key`, `GET /kv/:key` using `node:http`.
+2. On `PUT`, the node replicates to each peer with `fetch` (use `AbortSignal.timeout(300)` as the signal) and counts acknowledgements.
+3. Add a `POST /partition` endpoint that takes a list of blocked peer ports; replication and reads to those ports are skipped (simulated network cut).
+4. In `MODE=cp`, a write succeeds only if acks (including self) reach a majority (2 of 3); otherwise return `503`. Reads on a minority node also return `503`.
+5. In `MODE=ap`, always accept the write locally, return `200`, and queue the failed replications for retry.
+6. Partition node 3001 from the other two. Write `x=1` to 3001 and `x=2` to 3002, then read `x` from all three nodes, in both modes.
+7. Heal the partition (`POST /partition` with an empty list) and, in AP mode, resolve the conflict with last-writer-wins on `version`. Note which write is lost.
+
+### Done when
+
+- [ ] In CP mode the isolated node returns `503` for writes and reads, while the majority side keeps serving.
+- [ ] In AP mode both sides accept writes and a read from 3001 returns a different value from 3002 during the partition.
+- [ ] After healing, all three nodes converge on one value in AP mode.
+- [ ] You can say in one sentence which letter of CAP each mode sacrificed.
+
+### Stretch
+
+- Replace last-writer-wins with a version vector that detects the conflict and returns both siblings.
+- Add a `MODE=ap` read option `?quorum=1` that makes reads consult a majority.

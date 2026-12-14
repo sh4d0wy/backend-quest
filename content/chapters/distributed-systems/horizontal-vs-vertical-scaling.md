@@ -220,3 +220,33 @@ Not with a single process. Use the `cluster` module, `worker_threads` for CPU-he
 - *The Twelve-Factor App*: factor VI (processes are stateless) and factor VIII (concurrency via the process model), at 12factor.net.
 - Google SRE Book, chapter "Addressing Cascading Failures", for headroom and overload behaviour.
 - Related chapters: [load balancing](/chapters/load-balancing), [consistent hashing](/chapters/consistent-hashing), [sharding and partitioning](/chapters/sharding-partitioning), [autoscaling](/chapters/autoscaling).
+
+## Hands-on practice
+
+You will scale a CPU-bound Node service two ways on your machine: more power for one process (not possible beyond one core, so you measure it) and more processes using `node:cluster`. Then you will see what breaks when state lives in process memory. This exercises the chapter's point that horizontal scaling needs stateless instances.
+
+### Setup
+
+- Node.js 24, no dependencies. Create `server.js` and `load.js`.
+- Check your core count: `node -e "console.log(require('os').availableParallelism())"`.
+
+### Steps
+
+1. In `server.js`, create an HTTP server with `GET /work` that runs a CPU loop (for example hashing a string 200,000 times with `node:crypto`) and `GET /count` that increments and returns a module-level counter.
+2. In `load.js`, fire 200 requests to `/work` with a concurrency of 20 using `fetch` and `Promise.all` in batches. Print total time and requests per second.
+3. Run it against a single process. This is your baseline.
+4. Wrap the server with `node:cluster` so the primary forks `WORKERS` workers (env var), each listening on the same port. Rerun the load with `WORKERS=2`, `4`, and your core count.
+5. Call `/count` ten times against the cluster. Note the numbers you get from different workers.
+6. Fix the counter without adding a dependency: have workers send an IPC message to the primary, which owns the count. Rerun and compare. Explain what you would use in a real multi-machine deployment.
+
+### Done when
+
+- [ ] Throughput rises roughly in line with workers up to your core count, then flattens or drops.
+- [ ] With in-memory state, `/count` returns inconsistent sequences across calls in the cluster.
+- [ ] With the primary owning the counter, it increases by exactly one per call.
+- [ ] You wrote down the throughput table for 1, 2, 4 and N workers.
+
+### Stretch
+
+- Compare latency percentiles (p50, p99) at each worker count, not only throughput.
+- Kill a worker and let the primary refork it; check that requests keep succeeding.

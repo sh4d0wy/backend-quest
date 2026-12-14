@@ -260,3 +260,34 @@ Because after the commit point the coordinator retries until acknowledged; a par
 - Jim Gray and Leslie Lamport, "Consensus on Transaction Commit" (Paxos Commit).
 - Corbett et al., "Spanner: Google's Globally-Distributed Database" (OSDI 2012).
 - PostgreSQL docs: `PREPARE TRANSACTION`; MySQL docs: XA transactions.
+
+## Hands-on practice
+
+You will run a real two-phase commit between two Postgres databases using `PREPARE TRANSACTION`, then crash the coordinator between the phases and see the in-doubt transaction holding locks. This exercises the blocking problem at the heart of 2PC.
+
+### Setup
+
+- Node.js 24 and Docker. Start Postgres with prepared transactions enabled: `docker run -d --name pg2pc -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17 -c max_prepared_transactions=10`.
+- Create two databases: `docker exec pg2pc psql -U postgres -c "CREATE DATABASE bank_a" -c "CREATE DATABASE bank_b"`.
+- In a folder: `npm init -y && npm i pg`. Create `init.sql` with `CREATE TABLE acct (id int PRIMARY KEY, bal int); INSERT INTO acct VALUES (1, 100);` and run it against both databases.
+
+### Steps
+
+1. Write `transfer.js` that opens one `pg` client per database and begins a transaction in each.
+2. Debit 30 from `bank_a` and credit 30 to `bank_b` with `UPDATE acct SET bal = bal -/+ 30 WHERE id = 1`.
+3. Phase 1: run `PREPARE TRANSACTION 'tx-1-a'` on A and `'tx-1-b'` on B. If either fails, run `ROLLBACK PREPARED` on any that succeeded.
+4. Phase 2: run `COMMIT PREPARED` on both. Check the balances: 70 and 130.
+5. Now repeat with an env flag `CRASH_AFTER_PREPARE=1` that calls `process.exit(1)` after both prepares and before any commit.
+6. Inspect with `SELECT gid, prepared FROM pg_prepared_xacts;` and try `UPDATE acct SET bal = 0 WHERE id = 1;` from another session. Note that it blocks. Then write `recover.js` that finds prepared gids and commits both (the decision was made once both prepared).
+
+### Done when
+
+- [ ] A normal run moves 30 from A to B and leaves `pg_prepared_xacts` empty.
+- [ ] Forcing a failure on B's prepare rolls back A and leaves both balances unchanged.
+- [ ] After the crash flag, `pg_prepared_xacts` shows two rows and a concurrent update on that row hangs.
+- [ ] `recover.js` clears both and the balances are correct.
+
+### Stretch
+
+- Persist the coordinator's decision to a file before phase 2 so recovery knows whether to commit or abort.
+- Compare with [the saga pattern](/chapters/saga-pattern) by implementing the same transfer as debit then credit with a compensation.
