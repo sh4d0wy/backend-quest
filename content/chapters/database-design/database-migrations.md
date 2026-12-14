@@ -241,3 +241,35 @@ A separate step run once before the rollout is more robust: no races between ins
 - Stripe Engineering, "Online migrations at scale".
 - GitHub Engineering, "Introducing gh-ost"; `strong_migrations` README (catalog of unsafe operations and fixes).
 - Flyway, Liquibase, Drizzle Kit and Prisma Migrate documentation.
+
+## Hands-on practice
+
+Run a zero-downtime migration using expand and contract on a live table: rename a column while a Node.js writer keeps inserting, without ever failing a request.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+mkdir mig && cd mig && npm init -y && npm i pg
+```
+
+### Steps
+
+1. Create `users(id serial primary key, fullname text)` and seed 200k rows with `generate_series`.
+2. Write `writer.mjs` that inserts a row every 20 ms using `fullname` and logs any error.
+3. Naively run `ALTER TABLE users RENAME COLUMN fullname TO name;` and see the writer fail immediately.
+4. Redo with expand and contract: add nullable `name`; update the writer to write both columns; backfill in batches of 10k (`UPDATE ... WHERE id BETWEEN ...`).
+5. Add `CREATE INDEX CONCURRENTLY` on `name` and a `NOT NULL` via `CHECK (name IS NOT NULL) NOT VALID` then `VALIDATE CONSTRAINT`.
+6. Switch the writer to `name` only, then drop `fullname`. Keep the writer running throughout.
+7. Set `SET lock_timeout = '2s'` before the DDL and show it failing fast when you hold a conflicting lock in another session.
+
+### Done when
+
+- [ ] The naive rename produces writer errors.
+- [ ] The staged migration finishes with zero writer errors.
+- [ ] All rows have `name` populated and a valid constraint.
+- [ ] You can list which step is the expand and which is the contract.
+
+### Stretch
+
+- Write each step as numbered `.sql` files with a tiny runner that records applied versions in a table.

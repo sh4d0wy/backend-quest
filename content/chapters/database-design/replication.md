@@ -259,3 +259,45 @@ Route by use case: dashboards and search go to followers (lag tolerated, optiona
 - Verbitski et al., "Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases" (SIGMOD 2017).
 - GitHub engineering, "October 21 post-incident analysis".
 - Shapiro et al., "Conflict-free Replicated Data Types" (2011).
+
+## Hands-on practice
+
+Run a Postgres leader and follower with Docker, watch streaming replication work, then create replication lag and see a read-your-writes anomaly from a stale follower.
+
+### Setup
+
+```bash
+docker network create rep
+docker run -d --name leader --network rep -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17 \
+  -c wal_level=replica -c max_wal_senders=5 -c hot_standby=on
+```
+
+Create a replication user on the leader, then clone it:
+
+```bash
+docker exec leader psql -U postgres -c "CREATE ROLE rep REPLICATION LOGIN PASSWORD 'pw';"
+docker exec leader bash -c "echo 'host replication rep all scram-sha-256' >> \$PGDATA/pg_hba.conf" && docker exec leader psql -U postgres -c "SELECT pg_reload_conf();"
+docker run -d --name follower --network rep -e PGPASSWORD=pw -p 5433:5432 postgres:17 bash -c \
+  "pg_basebackup -h leader -U rep -D /var/lib/postgresql/data -R -P && exec postgres -c hot_standby=on"
+```
+
+### Steps
+
+1. If the follower fails to start because the data directory is not empty or has wrong permissions, adjust with a fresh volume and `chown postgres`; check `docker logs follower`.
+2. On the leader create a table and insert a row; read it from the follower (`psql -p 5433`).
+3. Try an `INSERT` on the follower and note the read-only error.
+4. Pause replay on the follower with `SELECT pg_wal_replay_pause();`, write on the leader, read on the follower (stale), then `SELECT pg_wal_replay_resume();`.
+5. Check `SELECT * FROM pg_stat_replication;` on the leader for lag columns.
+6. Write a Node.js script that writes to the leader and immediately reads from the follower; print how often the read misses under load.
+7. Implement read-your-writes: after a write record the leader LSN (`pg_current_wal_lsn()`) and read from the follower only when `pg_last_wal_replay_lsn()` has passed it, else use the leader.
+
+### Done when
+
+- [ ] A write on the leader appears on the follower.
+- [ ] Writes on the follower are rejected.
+- [ ] You observed a stale read during paused replay.
+- [ ] Your LSN-checking read path never returns stale data.
+
+### Stretch
+
+- Stop the leader, promote the follower with `pg_ctl promote`, and note what happens to writes that were not replicated.

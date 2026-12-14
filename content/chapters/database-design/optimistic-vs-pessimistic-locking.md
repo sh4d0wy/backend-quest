@@ -310,3 +310,34 @@ Read the version from the primary (or accept staleness): reading a stale version
 - RFC 9110 section 13 (`If-Match`, `ETag`, `412 Precondition Failed`) and RFC 6585 (`428 Precondition Required`).
 - Martin Fowler, *Patterns of Enterprise Application Architecture*: Optimistic Offline Lock and Pessimistic Offline Lock.
 - Martin Kleppmann, "How to do distributed locking" (fencing tokens), and *Designing Data-Intensive Applications*, chapter 7.
+
+## Hands-on practice
+
+Solve the lost update problem two ways on the same table, a version column (optimistic) and `SELECT ... FOR UPDATE` (pessimistic), and see how each behaves under concurrent writers.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+mkdir lock && cd lock && npm init -y && npm i pg
+```
+
+### Steps
+
+1. Create `items(id int primary key, stock int, version int default 0)` with one row of stock 100.
+2. Write `naive.mjs`: 50 concurrent workers each read stock then write `stock - 1`. Observe the final stock is far above 50 (lost updates).
+3. Optimistic: `UPDATE items SET stock = $1, version = version + 1 WHERE id = 1 AND version = $2`; if `rowCount === 0`, re-read and retry with a small jittered delay. Final stock must be exactly 50.
+4. Pessimistic: in a transaction use `SELECT ... FOR UPDATE`, compute, update, commit. Final stock must be exactly 50.
+5. Count retries (optimistic) and total time for each strategy with 50 and with 500 workers.
+6. Make a deadlock: two transactions lock rows 1 and 2 in opposite order, observe `deadlock detected`, then fix by always locking in id order.
+
+### Done when
+
+- [ ] The naive version loses updates, both fixed versions finish at the exact expected stock.
+- [ ] You have retry counts and timings for both strategies.
+- [ ] You reproduced and fixed a deadlock through consistent lock ordering.
+- [ ] You can say when you would choose each approach.
+
+### Stretch
+
+- Expose the version via an `ETag` header and return `412` on `If-Match` mismatch from a `node:http` endpoint.

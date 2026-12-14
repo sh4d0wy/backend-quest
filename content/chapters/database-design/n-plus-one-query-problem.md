@@ -297,3 +297,35 @@ A service lists 50 orders, then calls the user service 50 times. Mitigate with b
 - SQLAlchemy docs, "Relationship Loading Techniques".
 - Use The Index, Luke (Markus Winand): joins, pagination and indexing for lookups.
 - PostgreSQL docs: `pg_stat_statements`.
+
+## Hands-on practice
+
+Build a tiny Node.js API with an N+1 bug, count queries to prove it, then fix it with a JOIN and with batching (the DataLoader idea).
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+mkdir n1 && cd n1 && npm init -y && npm i pg
+```
+
+### Steps
+
+1. Create `authors(id, name)` and `posts(id, author_id, title)`; seed 100 authors and 1000 posts.
+2. Write `GET /posts` with `node:http` that fetches the latest 50 posts, then loops and runs `SELECT name FROM authors WHERE id = $1` per post.
+3. Wrap `pool.query` in a counter that logs the query count per request; confirm 51 queries.
+4. Fix 1: one query using `JOIN authors`. Confirm 1 query.
+5. Fix 2: collect the author ids and run `SELECT ... WHERE id = ANY($1)`, then stitch in memory. Confirm 2 queries.
+6. Write a minimal batch loader: `load(id)` calls in the same tick are collected via `queueMicrotask` into one `ANY($1)` query.
+7. Add 20 ms of artificial network latency (`pg_sleep(0.02)` in each query) and compare end-to-end response times.
+
+### Done when
+
+- [ ] The naive handler is logged at 51 queries and the fixes at 1 and 2.
+- [ ] Your loader turns 50 `load` calls into one query.
+- [ ] The latency comparison shows the N+1 cost growing with N.
+- [ ] You can explain when JOIN fan-out makes batching the better choice.
+
+### Stretch
+
+- Add a test using `node:test` asserting the max query count for the endpoint.

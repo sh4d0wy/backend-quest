@@ -222,3 +222,35 @@ Event sourcing makes the event log the source of truth and derives state from it
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 11 (change data capture, event sourcing, derived data).
 - Chris Richardson, microservices.io, "Transactional outbox" pattern.
 - Netflix Tech Blog, "DBLog: A Generic Change-Data-Capture Framework".
+
+## Hands-on practice
+
+Consume Postgres logical decoding output to see change data capture first-hand: every insert, update and delete shows up as an ordered event read from the WAL, with no triggers or polling.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17 -c wal_level=logical
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. Create `orders(id serial primary key, status text, total int)`.
+2. Create a slot: `SELECT pg_create_logical_replication_slot('cdc', 'test_decoding');`.
+3. Run an insert, an update that changes `status`, and a delete in a transaction.
+4. Read the events without consuming: `SELECT * FROM pg_logical_slot_peek_changes('cdc', NULL, NULL);`. Note the transaction `BEGIN`/`COMMIT` markers and the ordering.
+5. Run `ALTER TABLE orders REPLICA IDENTITY FULL;` and repeat an update/delete. Compare what old-row data appears.
+6. Consume with `pg_logical_slot_get_changes`, then confirm that a second call returns nothing. Check `pg_replication_slots` and note `restart_lsn`.
+7. Write a small Node.js script that polls `pg_logical_slot_get_changes` every second and prints parsed events.
+
+### Done when
+
+- [ ] You saw insert, update and delete events in commit order.
+- [ ] You can show the difference REPLICA IDENTITY FULL makes for old values.
+- [ ] A consumed change is not returned again.
+- [ ] You explain why an unused slot makes the WAL grow (and drop it with `pg_drop_replication_slot`).
+
+### Stretch
+
+- Implement the outbox pattern: write an `outbox` row in the same transaction as the order and read only that table's events.

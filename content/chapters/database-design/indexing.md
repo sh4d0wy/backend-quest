@@ -245,3 +245,35 @@ The database must read and discard a million index entries or rows before return
 - MySQL documentation, "Optimization and Indexes" and "Clustered and Secondary Indexes".
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 3 (B-trees vs LSM-trees).
 - Bayer and McCreight, "Organization and Maintenance of Large Ordered Indexes" (1972), the original B-tree paper.
+
+## Hands-on practice
+
+Measure what an index really does: load a million rows, read the `EXPLAIN ANALYZE` of slow queries, then add a composite index and watch the plan and the timing change.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. Create `events(id serial primary key, user_id int, kind text, created_at timestamptz)` and fill it: `INSERT ... SELECT (random()*10000)::int, (ARRAY['a','b','c'])[1+(random()*2)::int], now() - random()*interval '90 days' FROM generate_series(1,1000000);` then `ANALYZE events;`.
+2. Run `EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM events WHERE user_id = 42 AND kind = 'a' ORDER BY created_at DESC LIMIT 10;` and note the plan and time (Seq Scan).
+3. Add `CREATE INDEX ON events (user_id);` and rerun. Then try `(user_id, kind, created_at DESC)` and note the plan (no sort step).
+4. Swap the column order to `(created_at, user_id, kind)` and show it no longer helps; explain the leftmost-prefix rule.
+5. Make a covering index with `INCLUDE (...)` and get an `Index Only Scan` (run `VACUUM events;` first).
+6. Wrap the filter in a function (`WHERE lower(kind) = 'a'`) and show the index is ignored.
+7. Measure write cost: time inserting 100k rows with and without the extra indexes.
+
+### Done when
+
+- [ ] You have before/after timings for at least three index shapes.
+- [ ] A plan shows an Index Only Scan.
+- [ ] You demonstrated one query that cannot use a given index.
+- [ ] You measured slower inserts with more indexes.
+
+### Stretch
+
+- Create a partial index (`WHERE kind = 'a'`) and compare its size via `pg_relation_size`.

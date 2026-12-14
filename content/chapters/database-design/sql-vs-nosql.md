@@ -249,3 +249,36 @@ CAP says that during a network partition you must choose consistency or availabi
 - Alex DeBrie, *The DynamoDB Book*, for access-pattern-first modeling.
 - PostgreSQL documentation, "JSON Types" and "GIN indexes".
 - Discord engineering blog, "How Discord Stores Trillions of Messages".
+
+## Hands-on practice
+
+Model the same small feature (a shopping cart and order history) in Postgres and as a document store, run the same three queries on both, and write down which model made each query easier or harder.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker run -d --name mongo -p 27017:27017 mongo:8
+docker exec -it mongo mongosh
+```
+
+### Steps
+
+1. Write the three access patterns first in `queries.md`: (a) fetch one order with its lines, (b) total revenue per product, (c) find all orders containing a product.
+2. In Postgres model `orders` and `order_lines` with FKs; load 50k orders; write the three queries and add indexes as needed.
+3. In MongoDB model one `orders` document with embedded `lines`; load the same data; write the three queries (aggregation pipeline for b) and index `lines.product_id`.
+4. Time each query on both with `EXPLAIN ANALYZE` / `.explain("executionStats")`.
+5. Change a product's name or price and see what each model requires you to update, and what happens to history.
+6. Try an ad-hoc new query ("top 10 customers by total spend last 30 days") and note the effort on each side.
+7. Write a one-page recommendation: when you would pick each for this feature.
+
+### Done when
+
+- [ ] Same dataset and the same three queries run on both stores.
+- [ ] You have timing and index notes for each.
+- [ ] You identified one operation that was clearly harder in each model.
+- [ ] Your recommendation cites measured results, not slogans.
+
+### Stretch
+
+- Try Postgres `jsonb` with a GIN index for the document model and compare to Mongo.

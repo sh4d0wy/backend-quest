@@ -299,3 +299,34 @@ Same definitions, harder implementation: you need a global ordering of commits (
 - Ports and Grittner, *Serializable Snapshot Isolation in PostgreSQL* (VLDB 2012).
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 7 "Transactions".
 - Jepsen.io consistency models map (isolation and consistency hierarchy).
+
+## Hands-on practice
+
+Reproduce isolation anomalies with two `psql` sessions: a non-repeatable read at Read Committed, a write skew at Repeatable Read, and the serialization failure that Serializable raises.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres   # run this in two terminals: A and B
+```
+
+### Steps
+
+1. Create `doctors(id int primary key, name text, on_call bool)` with two doctors on call, plus `accounts(id int primary key, balance int)` with one row at 100.
+2. Non-repeatable read at the default level: A `BEGIN; SELECT balance ...;` B updates and commits; A selects again and sees the new value. Repeat with `BEGIN ISOLATION LEVEL REPEATABLE READ;` and see it stay stable.
+3. Write skew at Repeatable Read: both A and B check that at least 2 doctors are on call, then each sets a different doctor off call, then both commit. Confirm zero doctors remain on call.
+4. Reset and repeat at `SERIALIZABLE`. One commit should fail with `could not serialize access`. Retry that transaction and see it behave.
+5. Prevent the skew at Read Committed instead by `SELECT ... FOR UPDATE` on the doctors rows, and note A blocks B.
+6. Write a short `findings.md` table: anomaly versus level, with what you observed.
+
+### Done when
+
+- [ ] You saw a non-repeatable read at Read Committed and not at Repeatable Read.
+- [ ] You produced write skew (zero doctors on call).
+- [ ] Serializable aborted one transaction with SQLSTATE 40001.
+- [ ] `FOR UPDATE` alone fixed the case, and you can explain why.
+
+### Stretch
+
+- Automate the retry-on-40001 loop in Node.js with `pg` and run two concurrent clients.

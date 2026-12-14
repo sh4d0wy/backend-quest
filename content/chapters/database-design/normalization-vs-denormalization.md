@@ -225,3 +225,34 @@ A materialized view stores the result of a query physically. It is a managed den
 - Bill Kent, "A Simple Guide to Five Normal Forms in Relational Database Theory" (1983).
 - Alex DeBrie, "The What, Why, and When of Single-Table Design with DynamoDB".
 - PostgreSQL docs, "Materialized Views".
+
+## Hands-on practice
+
+Take a deliberately messy flat table, normalize it to 3NF, then selectively denormalize one hot read path and measure both the speedup and the consistency risk it introduces.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. Create `orders_flat(order_id, customer_name, customer_email, customer_city, product_name, product_price, qty)` and load 200k generated rows with repeated customers and products.
+2. Demonstrate the three anomalies: update a customer's city on one row only (update anomaly), delete the only order of a product (delete anomaly), insert a customer with no order (insert anomaly).
+3. List the functional dependencies you found in `normalize.md`, then split into `customers`, `products`, `orders`, `order_items` with keys.
+4. Write the join query for an order summary and time it with `EXPLAIN ANALYZE`.
+5. Denormalize: copy `customer_name` into `orders` (or build a materialized view) and time the same query.
+6. Update a customer's name in the normalized table and show the stale copy; then fix with a trigger or `REFRESH MATERIALIZED VIEW`.
+
+### Done when
+
+- [ ] Each of the three anomalies is reproduced on the flat table.
+- [ ] The normalized schema fixes them with FKs.
+- [ ] You have a timing comparison for normalized versus denormalized reads.
+- [ ] You demonstrated stale denormalized data and a mechanism that repairs it.
+
+### Stretch
+
+- Decide which of your columns should never be copied (price at purchase excepted) and write down why.

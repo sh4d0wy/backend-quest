@@ -259,3 +259,36 @@ A shard receiving disproportionate traffic, from skewed keys, celebrity entities
 - Vitess documentation (vitess.io), "Sharding" and "Resharding".
 - Karger et al., "Consistent Hashing and Random Trees" (1997) and the Dynamo paper's partitioning section.
 - MongoDB documentation, "Choose a Shard Key"; Redis docs, "Redis Cluster specification".
+
+## Hands-on practice
+
+Implement application-level sharding in Node.js over several Postgres databases, compare modulo hashing with consistent hashing when adding a shard, and see how many keys must move. Also try native table partitioning with pruning.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec pg psql -U postgres -c "CREATE DATABASE shard0;" -c "CREATE DATABASE shard1;" -c "CREATE DATABASE shard2;"
+mkdir shard && cd shard && npm init -y && npm i pg
+```
+
+### Steps
+
+1. In each shard database create `kv(key text primary key, value text)`.
+2. Write `router.mjs` with `shardFor(key, n)` using a stable hash (e.g. `node:crypto` md5 first 4 bytes) modulo n, and `put/get` through the right pool.
+3. Insert 10,000 keys across 3 shards and print the distribution per shard.
+4. Compute, without moving data, how many keys change shard when n goes from 3 to 4 with modulo (expect about 75%).
+5. Implement a consistent hash ring with 100 virtual nodes per shard and repeat the measurement (expect about 25%).
+6. Show a scatter-gather: `count(*)` across all shards versus a single-key lookup touching one shard.
+7. In one database use `PARTITION BY RANGE (created_at)` with monthly partitions and confirm partition pruning in `EXPLAIN`.
+
+### Done when
+
+- [ ] Keys spread within about 10% of evenly across shards.
+- [ ] You have measured moved-key percentages for modulo and consistent hashing.
+- [ ] A single-key query hits one shard, and a cross-shard aggregate hits all.
+- [ ] `EXPLAIN` shows only the relevant partition scanned.
+
+### Stretch
+
+- Pick a skewed key (one hot tenant) and show the hot-shard imbalance, then propose a fix.

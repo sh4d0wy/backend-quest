@@ -236,3 +236,34 @@ A `tenant_id` column on every table, included in composite unique keys and index
 - Bill Karwin, *SQL Antipatterns* (EAV, polymorphic associations, naive trees, "Jaywalking").
 - PostgreSQL documentation, "Constraints" and "Row Security Policies".
 - Vlad Mihalcea's blog on primary key choices and UUID performance.
+
+## Hands-on practice
+
+Design and implement a schema for a small marketplace (users, products, orders, order items) and let the database itself reject bad data using keys and constraints.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. First write the entities and relationships (1:N, M:N) in a short `design.md` list, with the access patterns you must serve (e.g. "orders for a user, newest first").
+2. Write `schema.sql` with primary keys, foreign keys (decide `ON DELETE` per relation), `NOT NULL`, `UNIQUE(email)`, and `CHECK (price_cents >= 0)`; store money as integers.
+3. Model order items as a join table with a composite key `(order_id, product_id)` and a copy of `unit_price_cents` at purchase time.
+4. Try to violate each constraint with a bad `INSERT` and record the error messages.
+5. Add indexes for your listed access patterns (foreign keys are not indexed automatically) and confirm with `EXPLAIN`.
+6. Add a status column using a `CHECK` or enum and attempt an invalid transition value.
+
+### Done when
+
+- [ ] Each of PK, FK, UNIQUE, CHECK and NOT NULL has a demonstrated rejected insert.
+- [ ] Prices at purchase time survive a later product price change.
+- [ ] Each access pattern in `design.md` uses an index in `EXPLAIN`.
+- [ ] You can justify every `ON DELETE` choice in one sentence.
+
+### Stretch
+
+- Add soft delete with a partial unique index so a deleted email can be reused.

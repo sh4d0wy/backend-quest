@@ -282,3 +282,34 @@ A transaction pins one pooled connection from `BEGIN` to `COMMIT`, so long trans
 - `node-postgres` documentation: Pooling, Transactions (the `pool.query` vs `pool.connect` distinction).
 - PostgreSQL wiki, "Number Of Database Connections".
 - AWS documentation, "Using Amazon RDS Proxy with AWS Lambda".
+
+## Hands-on practice
+
+Observe connection exhaustion and fix it with a pool: hit Postgres from Node.js with one connection per request, watch it fail at `max_connections`, then compare with a bounded `pg.Pool`.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17 -c max_connections=20
+mkdir pool && cd pool && npm init -y && npm i pg
+```
+
+### Steps
+
+1. Write `server.mjs` with `node:http` whose handler creates `new Client()`, connects, runs `SELECT pg_sleep(0.2)`, and ends.
+2. Fire 100 concurrent requests (`Promise.all` of `fetch`). Count how many return errors like `too many clients`.
+3. Switch to a shared `new Pool({ max: 10 })` and `pool.query`. Rerun and count errors and total time.
+4. Reduce to `max: 2` and observe the latency pattern (requests queue); set `connectionTimeoutMillis: 500` and see timeouts.
+5. Show a leak: acquire with `pool.connect()` on an error path without `release()`, then watch the pool lock up.
+6. Check server side with `SELECT count(*), state FROM pg_stat_activity GROUP BY state;` during the load.
+
+### Done when
+
+- [ ] The per-request-connection version produces connection errors.
+- [ ] The pooled version completes all 100 requests with zero errors.
+- [ ] You reproduced a pool leak and fixed it with `try/finally`.
+- [ ] You can state why `max` should be small relative to `max_connections` and CPU cores.
+
+### Stretch
+
+- Put PgBouncer in transaction mode in front and see what breaks with session-level `SET`.

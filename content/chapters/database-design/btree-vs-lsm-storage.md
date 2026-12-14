@@ -190,3 +190,31 @@ New keys land on random leaf pages, so each insert touches a cold page (cache mi
 - RocksDB wiki: "RocksDB Overview", "Leveled Compaction", "Universal Compaction".
 - Athanassoulis et al., *Designing Access Methods: The RUM Conjecture* (EDBT 2016).
 - Alex Petrov, *Database Internals* (parts I and II).
+
+## Hands-on practice
+
+Build a tiny LSM store in Node.js (memtable, flushed sorted segment files, read path newest-to-oldest) and compare its write and read behavior against an in-place sorted structure.
+
+### Setup
+
+Node.js 24 only. Create a folder `lsm/` with `lsm.mjs`; no dependencies.
+
+### Steps
+
+1. Implement `class Lsm { put(k, v); get(k); delete(k) }` with an in-memory `Map` as the memtable.
+2. When the memtable holds 1000 keys, flush it sorted to `seg-<n>.json` (one sorted array of `[key, value]`), and clear it.
+3. Make `get(k)` check the memtable, then segments from newest to oldest, using binary search inside each segment.
+4. Implement `delete` as a tombstone (`[k, null]`) and verify a deleted key shadows older values.
+5. Add `compact()` that merges all segments into one, keeping only the newest version and dropping tombstones.
+6. Benchmark 100k random writes and 100k random reads with `performance.now()`: before and after compaction, count how many segment files a read may touch.
+
+### Done when
+
+- [ ] Overwriting a key returns the newest value even after flushes.
+- [ ] A deleted key returns `undefined` before and after compaction.
+- [ ] Compaction reduces segment count to 1 and read time drops measurably.
+- [ ] You can explain from your numbers what read and space amplification mean.
+
+### Stretch
+
+- Add a Bloom filter per segment and measure how many segment reads it avoids for missing keys.

@@ -264,3 +264,34 @@ Many support atomicity per document or partition, and several now offer multi-do
 - PostgreSQL documentation, "Concurrency Control" and "Write-Ahead Logging (WAL)".
 - Haerder and Reuter, "Principles of Transaction-Oriented Database Recovery" (1983), which coined ACID.
 - Peter Bailis, "Highly Available Transactions" and the Jepsen.io analyses of database isolation claims.
+
+## Hands-on practice
+
+Prove atomicity and durability-of-commit yourself with a bank transfer in Postgres: first break it without a transaction, then fix it with `BEGIN`/`COMMIT`, and watch a constraint violation roll back half-finished work.
+
+### Setup
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17
+docker exec -it pg psql -U postgres
+```
+
+### Steps
+
+1. Create `accounts(id int primary key, balance int not null check (balance >= 0))` and insert two rows with 100 each.
+2. Without a transaction, run `UPDATE ... SET balance = balance + 150 WHERE id = 2;` then `UPDATE ... SET balance = balance - 150 WHERE id = 1;`. The second fails the CHECK. Query the table: money was created from nothing.
+3. Reset the data. Repeat inside `BEGIN; ... COMMIT;`. After the error, observe `current transaction is aborted`, then `ROLLBACK` and confirm both balances are unchanged.
+4. Use `SAVEPOINT s1;` inside a transaction, trigger the failure, `ROLLBACK TO s1;`, and then commit a different valid update.
+5. In a second terminal, open another `psql` session, start a transaction that updates row 1 without committing, and from the first session `SELECT` row 1. Note that you see the old value (isolation).
+6. Kill the container with `docker kill pg` mid-transaction (before COMMIT), restart it with `docker start pg`, and verify the uncommitted change is gone while committed rows survive.
+
+### Done when
+
+- [ ] You have a transcript showing the non-transactional version leaving inconsistent data.
+- [ ] The transactional version leaves both balances unchanged after the constraint failure.
+- [ ] A savepoint rollback keeps earlier work in the same transaction.
+- [ ] You confirmed uncommitted changes are invisible to other sessions and lost after a crash.
+
+### Stretch
+
+- Write the same transfer in Node.js with `pg` using `client.query('BEGIN')` and a try/catch that rolls back.
