@@ -268,3 +268,37 @@ The node joins, takes token ranges (vnodes) from existing nodes, streams data fo
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapters 3, 5, 6, 9.
 - Ongaro and Ousterhout, "In Search of an Understandable Consensus Algorithm" (Raft).
 - Alex Xu, *System Design Interview*, chapter "Design a Key-Value Store".
+
+## Hands-on practice
+
+Build a small Dynamo-style key-value store core: a consistent-hash ring, N replicas per key, and quorum reads and writes with last-write-wins. It exercises partitioning, replication, and tunable consistency (R + W > N).
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `kv.mjs` with a `Node` class holding `Map<key,{value,ts}>` and an `up` flag you can toggle to simulate failure.
+2. Build a ring: hash each node name with 64 virtual points using `node:crypto` (take the first 4 bytes as an unsigned int) and keep points sorted.
+3. Implement `preferenceList(key, N=3)`: walk the ring clockwise and collect N distinct physical nodes.
+4. Implement `put(key, value, W)` writing `{value, ts: Date.now()}` to all N replicas and succeeding when at least W acknowledge; `get(key, R)` reads from the replicas, requires R responses, and returns the highest `ts`.
+5. Test with 5 nodes, N=3: set R=W=2, take down one replica, and confirm reads and writes still succeed; take down two and confirm they fail.
+6. Test staleness: with R=1, W=1, write, take the written node down, bring up a stale replica, and show a stale read. Then show R=W=2 prevents it.
+
+### Done when
+
+- [ ] Keys spread across nodes within roughly 2x of each other (print the counts for 10000 keys).
+- [ ] With one node down and R=W=2, operations succeed; with two down, they fail.
+- [ ] You can reproduce a stale read with R=W=1 and show it disappears with R=W=2.
+- [ ] You wrote down what hinted handoff and read repair would add.
+
+### Stretch
+
+- Implement read repair: after a quorum read, write the newest value to stale replicas.
+- Replace timestamps with vector clocks and detect a concurrent write.

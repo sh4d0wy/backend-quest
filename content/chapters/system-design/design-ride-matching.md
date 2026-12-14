@@ -225,3 +225,38 @@ Batch requests in a short window and solve an assignment problem, factor in ETA,
 
 - [Design Ticket Booking](/chapters/design-ticket-booking) (hold pattern), [WebSockets](/chapters/websockets-real-time), [Consistent Hashing](/chapters/consistent-hashing), [Hot Keys](/chapters/hot-keys).
 - Uber Engineering blog on H3 and dispatch; S2 Geometry documentation; Redis `GEOSEARCH` docs.
+
+## Hands-on practice
+
+Build a driver-location index using geohash-style grid cells and a nearest-driver matcher. It exercises the chapter's geospatial indexing and the matching-with-contention problem.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `match.mjs` with a function `cell(lat, lng)` that buckets coordinates into a grid (for example 0.01 degree cells, key `${x}:${y}`).
+2. Keep `drivers: Map<id, {lat, lng, cell}>` and `cells: Map<cell, Set<id>>`; implement `updateLocation(id, lat, lng)` that moves the driver between cells.
+3. Implement `nearby(lat, lng, radiusKm)` that checks the rider cell plus the 8 neighbors and sorts by haversine distance.
+4. Generate 100000 drivers around a city and time 1000 `nearby` queries; compare with a linear scan and print both times.
+5. Implement `dispatch(rider)`: offer to the nearest driver, mark the driver `reserved` with a 10 second expiry, and move to the next one on decline or timeout.
+6. Simulate 50 riders requesting at once for 10 drivers; assert no driver is assigned to two riders.
+7. In `design.md` explain how this partitions across servers (by city or cell range) and what location update rate means for write QPS.
+
+### Done when
+
+- [ ] Grid lookup returns the same top 5 as a linear scan for your test points.
+- [ ] The grid query is at least 10x faster than the scan at 100k drivers.
+- [ ] The contention test shows zero double assignments.
+- [ ] `design.md` includes the write QPS estimate for location updates every 4 seconds.
+
+### Stretch
+
+- Handle cell-boundary correctness for larger radii by expanding rings.
+- Replace the grid with a geohash prefix lookup.

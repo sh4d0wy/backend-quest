@@ -287,3 +287,38 @@ Shard by hash of the code for even distribution, ideally using consistent hashin
 - Bitly engineering blog posts on their data pipeline.
 - Redis documentation on `INCR` and key expiry.
 - Related: [Unique ID Generation](/chapters/unique-id-generation), [Caching Strategies](/chapters/caching-strategies), [Sharding and Partitioning](/chapters/sharding-partitioning), [Design Rate Limiter](/chapters/design-rate-limiter).
+
+## Hands-on practice
+
+Build the create and redirect core of a URL shortener with Postgres for storage and an in-process cache in front of it. It exercises the chapter's key generation, read-heavy caching, and 301 versus 302 choice.
+
+### Setup
+
+```bash
+docker run -d --name sd-pg -e POSTGRES_PASSWORD=pw -p 5433:5432 postgres:17
+mkdir sd-lab && cd sd-lab && npm init -y && npm install pg
+```
+
+Use `postgres://postgres:pw@localhost:5433/postgres` as the connection string. Node.js 24 is assumed.
+
+### Steps
+
+1. Create the table `links(code text primary key, url text not null, created_at timestamptz default now(), clicks bigint default 0)`.
+2. Implement base62 encoding of a sequence value: use `CREATE SEQUENCE link_seq` and `base62(BigInt)`; discuss in a comment why random 7-char codes would need collision handling.
+3. Write a `node:http` server: `POST /shorten` (JSON `{url}`) validates with `new URL()` and returns `{code}`; `GET /:code` looks up and responds `302` with `Location`.
+4. Add a cache `Map` with a small LRU bound (for example 1000 entries) in front of the DB lookup for redirects.
+5. Seed 100000 links, then use a load script with `fetch` to hit 20000 redirects with a Zipf-like popularity; print cache hit ratio and latency with and without the cache.
+6. Do the numbers in `design.md`: for 100M new URLs per month and a 100:1 read ratio, compute write QPS, read QPS, 5-year storage, and cache size for the hottest 20 percent.
+7. Draw a Mermaid diagram of the request path and list three bottlenecks.
+
+### Done when
+
+- [ ] Creating the same URL twice behaves as you documented (same code or new code).
+- [ ] Unknown codes return 404; invalid URLs return 400.
+- [ ] You measured a cache hit ratio above 80 percent on the skewed workload.
+- [ ] `design.md` includes the capacity numbers and the three bottlenecks.
+
+### Stretch
+
+- Add custom aliases and expiry.
+- Count clicks asynchronously via a batched write.

@@ -227,3 +227,37 @@ A separate document service using OT or CRDTs over WebSockets, storing periodic 
 
 - [CDN & Object Storage](/chapters/cdn-object-storage), [Design YouTube / Video Streaming](/chapters/design-video-streaming), [Design Chat System](/chapters/design-chat-system), [Consistent Hashing](/chapters/consistent-hashing).
 - Dropbox Tech Blog on Magic Pocket and sync engine; Amazon S3 documentation; the rsync algorithm paper by Tridgell and Mackerras.
+
+## Hands-on practice
+
+Build a tiny Dropbox-style store that splits files into content-addressed chunks, deduplicates them, and uploads only the chunks that changed. It exercises the chapter's chunking, hashing, and metadata-versus-blob separation.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `store.mjs` with `chunk(buffer, size=1024*1024)` returning an array of buffers and `hash(buf)` using `node:crypto` SHA-256.
+2. Implement a blob store as a directory `blobs/<hash>`; `putChunk` writes only if the file does not already exist.
+3. Implement a metadata store as a JSON file mapping `path -> {version, chunks: [hash...]}`. `upload(path, buffer)` chunks, stores missing chunks only, and appends a new version.
+4. Implement `download(path, version)` that reassembles chunks and verify it with a hash comparison against the original.
+5. Test: upload a 20 MB random file, change 100 bytes in the middle, upload again. Print how many chunks were new.
+6. In `design.md` draw a Mermaid diagram of client, metadata service, and blob store, and note what you would change for fixed-size versus content-defined chunking.
+
+### Done when
+
+- [ ] Re-uploading an identical file writes 0 new chunks.
+- [ ] Changing a few bytes in one place writes only the affected chunk(s) (note: inserting bytes shifts all later fixed-size chunks).
+- [ ] Download of any version returns bytes with a matching SHA-256.
+- [ ] You can explain the insert-shift problem in your own words and why content-defined chunking fixes it.
+
+### Stretch
+
+- Implement a simple rolling-hash content-defined chunker and compare new-chunk counts for an insertion.
+- Add reference counting so deleting a version garbage-collects unreferenced chunks.

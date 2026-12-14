@@ -301,3 +301,37 @@ Estimate the daily unique data accessed and the skew. If 20% of keys serve 80% o
 - Alex Xu, *System Design Interview*, chapter "Back-of-the-envelope estimation".
 - Brendan Gregg, *Systems Performance*, for how real resource limits show up under load.
 - Related chapters: [System Design Interview Framework](/chapters/system-design-interview-framework), [Horizontal vs Vertical Scaling](/chapters/horizontal-vs-vertical-scaling), [Load Testing](/chapters/load-testing).
+
+## Hands-on practice
+
+Estimate a service you invent (a photo-sharing app) on paper and in a tiny script, then check your numbers against a real measurement. This exercises the chapter's core habit: turning users into QPS, storage and bandwidth with round numbers, and sanity-checking the result.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Write down assumptions in `estimate.md`: 50M DAU, 2 uploads per user per day, 20 views per user per day, 2 MB average photo, 5-year retention.
+2. Create `estimate.mjs` with one `const` per assumption and compute write QPS, peak QPS (use 3x average), read QPS, daily and 5-year storage, and egress bandwidth in Gbit/s. Print each with a unit.
+3. Round every result to one significant figure by hand in `estimate.md` and note which numbers you would defend in an interview.
+4. Measure something real to calibrate: time 100000 `JSON.stringify` calls of a 1 KB object with `performance.now()` and derive ops/sec per core; use it to estimate how many app servers your peak QPS needs.
+5. Measure disk too: write a 500 MB file with `node:fs` streams, time it, and compute MB/s. Compare with your storage-write estimate.
+6. List the three largest cost or bottleneck drivers (storage, egress, QPS) and state which assumption, if doubled, hurts most.
+
+### Done when
+
+- [ ] The script prints write QPS, read QPS, peak QPS, 5-year storage and egress with units.
+- [ ] Your hand-rounded numbers match the script to within a factor of 2.
+- [ ] You have one measured number (ops/sec or MB/s) from your own machine feeding the server-count estimate.
+- [ ] `estimate.md` names the top bottleneck and the assumption it is most sensitive to.
+
+### Stretch
+
+- Redo the estimate for a chat app with 10 percent concurrent users on persistent connections and compute memory per connection.
+- Add a sensitivity table: vary read/write ratio from 10:1 to 1000:1.

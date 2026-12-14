@@ -230,3 +230,38 @@ Cache the rendered top list with a TTL of a second or two and use single-flight 
 - Metwally, Agrawal and El Abbadi, "Efficient Computation of Frequent and Top-k Elements in Data Streams" (Space-Saving, 2005).
 - William Pugh, "Skip Lists: A Probabilistic Alternative to Balanced Trees" (1990).
 - Alex Xu, *System Design Interview Vol. 2*, chapter "Real-time Gaming Leaderboard".
+
+## Hands-on practice
+
+Build a real-time leaderboard with Redis sorted sets: record scores, fetch the top 10 and a player's rank with neighbors. It exercises the chapter's choice of a sorted set over SQL `ORDER BY` for rank queries.
+
+### Setup
+
+```bash
+docker run -d --name sd-redis -p 6380:6379 redis:7
+mkdir sd-lab && cd sd-lab && npm init -y && npm install redis
+```
+
+Node.js 24 is assumed.
+
+### Steps
+
+1. Connect with `createClient({ url: 'redis://localhost:6380' })` from the `redis` package.
+2. Seed 100000 players with `ZADD board score player:<i>` using a pipeline or `multi()` in batches of 1000, using random scores.
+3. Implement `top(n)` with `ZRANGE board 0 n-1 REV WITHSCORES` and `rank(player)` with `ZREVRANK` (convert to 1-based).
+4. Implement `around(player, k)`: get the rank, then `ZRANGE board r-k r+k REV WITHSCORES`, clamping at 0.
+5. Implement `addScore(player, delta)` with `ZINCRBY` and time 10000 updates and 10000 rank lookups; print ops/sec.
+6. For comparison, create the same data in a Postgres table or a sorted JS array and time rank lookups; write down the difference and why it exists.
+7. Add a weekly board: key `board:2026-W50` with `EXPIRE`, and sketch in `design.md` how you would shard by score range or player id for 100M players.
+
+### Done when
+
+- [ ] `top(10)` is sorted descending and ties are deterministic (document how you break them).
+- [ ] `rank` and `around` agree with a brute-force sort of the same data.
+- [ ] You measured ops/sec for update and rank, and the numbers are in `design.md`.
+- [ ] `design.md` includes memory per member (check `MEMORY USAGE board`) and a scaling plan.
+
+### Stretch
+
+- Break ties by earliest achievement by encoding the timestamp into the score fraction.
+- Add a friends-only board using `ZINTERSTORE`.

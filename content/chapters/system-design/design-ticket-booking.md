@@ -235,3 +235,38 @@ Because inventory is a hard invariant; stale reads are acceptable for browsing b
 
 - [Optimistic vs Pessimistic Locking](/chapters/optimistic-vs-pessimistic-locking), [Distributed Locking](/chapters/distributed-locking), [Saga Pattern](/chapters/saga-pattern), [Design Payment System](/chapters/design-payment-system).
 - PostgreSQL docs on `SELECT ... FOR UPDATE SKIP LOCKED`; Alex Xu, *System Design Interview Vol. 2*, hotel reservation system.
+
+## Hands-on practice
+
+Prevent double-booking seats in Postgres under concurrent load, comparing pessimistic locking, optimistic versioning, and a hold-with-expiry. It exercises the chapter's core concurrency problem.
+
+### Setup
+
+```bash
+docker run -d --name sd-pg -e POSTGRES_PASSWORD=pw -p 5433:5432 postgres:17
+mkdir sd-lab && cd sd-lab && npm init -y && npm install pg
+```
+
+Use `postgres://postgres:pw@localhost:5433/postgres` as the connection string. Node.js 24 is assumed.
+
+### Steps
+
+1. Create `seats(id, event_id, status text, held_until timestamptz, version int)` and insert 100 seats as `AVAILABLE`.
+2. Write `bookNaive(seatId)`: SELECT status, then UPDATE if available, in separate statements. Fire 50 concurrent bookings of the same seat with `Promise.all` and count successes (expect more than 1).
+3. Fix it with `SELECT ... FOR UPDATE` in a transaction; re-run and expect exactly 1 success.
+4. Implement the optimistic version: `UPDATE seats SET status='BOOKED', version=version+1 WHERE id=$1 AND status='AVAILABLE' AND version=$2`, and check `rowCount`.
+5. Implement `hold(seatId, userId)` setting `status='HELD'` and `held_until=now()+interval '5 minutes'`, plus a query that treats expired holds as available.
+6. Run a mini flash sale: 500 users, 100 seats; assert 100 distinct seats booked and no seat twice.
+7. In `design.md` write what you would add for a waiting room (queue) in front of the database.
+
+### Done when
+
+- [ ] The naive version shows the race (more than one success) at least once.
+- [ ] The locked and optimistic versions both allow exactly one winner per seat.
+- [ ] Expired holds become bookable again without a cleanup job.
+- [ ] Flash-sale test: 100 booked, 400 rejected, no duplicates.
+
+### Stretch
+
+- Use `SKIP LOCKED` to let users grab any available seat quickly.
+- Measure throughput of the three strategies and chart them in a table.

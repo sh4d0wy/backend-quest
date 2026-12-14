@@ -203,3 +203,38 @@ CDN hit ratio, codec choice by popularity, storage tiering, spot instances for e
 
 - [CDN & Object Storage](/chapters/cdn-object-storage), [HTTP Caching](/chapters/http-caching), [Cache Stampede](/chapters/cache-stampede), [Design Google Drive / File Storage](/chapters/design-file-storage).
 - Apple HLS authoring specification; MPEG-DASH overview; Netflix Tech Blog on Open Connect and per-title encoding.
+
+## Hands-on practice
+
+Produce an adaptive-bitrate HLS ladder from a local video and serve it with a tiny Node.js server that supports range requests and a simulated CDN cache. It exercises the chapter's transcoding into segments, manifests, and edge caching.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+ffmpeg -version   # install ffmpeg via your package manager if missing
+```
+
+Use any short local `.mp4` file (10 to 30 seconds is plenty). Node.js 24 is assumed.
+
+### Steps
+
+1. Generate two renditions and HLS segments: `ffmpeg -i in.mp4 -vf scale=-2:360 -hls_time 4 -hls_playlist_type vod out360/index.m3u8`, then repeat for 720.
+2. Write a master playlist `master.m3u8` listing both renditions with `BANDWIDTH` and `RESOLUTION`.
+3. Write an origin server with `node:http` that serves the files with correct content types and logs each request.
+4. Write an `edge.mjs` proxy on another port that caches segments in a `Map`, adds an `X-Cache: HIT|MISS` header, and forwards misses to the origin.
+5. Play it: open the master URL in Safari or in a browser page with hls.js, or fetch all segments with a script that simulates a client choosing the rendition by measured throughput.
+6. Request every segment twice through the edge and print the hit ratio.
+7. In `design.md` estimate storage for 1 million videos of 10 minutes at your ladder bitrates and say what you would keep on cold storage.
+
+### Done when
+
+- [ ] Both renditions have segments of about 4 seconds and a valid playlist.
+- [ ] The second pass through the edge is all HITs.
+- [ ] Your simulated client switches to the lower rendition when you throttle it.
+- [ ] `design.md` has a storage estimate computed from the real bitrates of your output files.
+
+### Stretch
+
+- Support HTTP `Range` requests on the origin.
+- Add a 3-rendition ladder and compare file sizes.

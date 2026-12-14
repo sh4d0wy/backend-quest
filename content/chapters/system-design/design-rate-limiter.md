@@ -262,3 +262,38 @@ Layered: CDN/WAF bot filtering, per-IP and per-account limits at the gateway, a 
 - Redis documentation: Lua scripting and `INCR` patterns ("Rate limiter" pattern).
 - IETF draft, "RateLimit header fields for HTTP".
 - Related: [Rate Limiting](/chapters/rate-limiting), [API Gateway](/chapters/api-gateway), [Distributed Caching](/chapters/distributed-caching).
+
+## Hands-on practice
+
+Implement token bucket and sliding-window-counter limiters as an HTTP middleware, and compare their behavior under bursts. It exercises the chapter's algorithm trade-offs and the need for atomicity when state is shared.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `limiter.mjs` with a `node:http` server and a `limit(req)` hook keyed by client IP or an `x-api-key` header.
+2. Implement `tokenBucket({capacity: 10, refillPerSec: 5})` storing `{tokens, last}` per key and refilling lazily from elapsed time.
+3. Implement `slidingWindowCounter({limit: 10, windowMs: 1000})` using the current and previous window counts weighted by elapsed fraction.
+4. Return `429` with `Retry-After` and `X-RateLimit-Remaining` headers when rejected.
+5. Write a load script using `fetch` that sends a burst of 30 requests, waits 1 second, then 30 more; print the accepted count per phase for each algorithm.
+6. Run 1000 distinct keys and measure memory; add periodic cleanup of idle keys.
+7. In `design.md`, describe how you would make this atomic across servers using a Redis Lua script, and what happens if Redis is down (fail open or closed).
+
+### Done when
+
+- [ ] The token bucket allows the initial burst of 10, then roughly 5 per second.
+- [ ] The sliding window never accepts more than about 10 in any 1-second window.
+- [ ] Rejected responses carry a sensible `Retry-After`.
+- [ ] You can explain why two servers with local counters allow 2x the limit.
+
+### Stretch
+
+- Implement the Redis version with `EVAL` and test it with two Node processes.
+- Add per-route limits and a global limit together.

@@ -244,3 +244,38 @@ Latency percentiles per layer, cache hit rates, the fraction of searches that be
 - Elasticsearch documentation, "Completion suggester".
 - Manning, Raghavan and Schutze, *Introduction to Information Retrieval*, chapters on dictionaries and tolerant retrieval.
 - Redis documentation on sorted sets (`ZRANGEBYLEX`, `ZADD`).
+
+## Hands-on practice
+
+Build a trie-based autocomplete with top-K suggestions per prefix and frequency updates. It exercises the chapter's trie with precomputed top-K, and the offline versus online update trade-off.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `ac.mjs` with a trie node `{children: Map, top: []}` where `top` stores the best K `[term, count]` pairs.
+2. Implement `insert(term, count)` that walks the term and updates every node's `top` list (keep it sorted and capped at K=5).
+3. Implement `suggest(prefix)` that walks to the prefix node and returns its `top` in O(prefix length).
+4. Load at least 50000 terms (generate from combinations of words, with Zipf-like counts) and time 10000 `suggest` calls.
+5. Compare with a naive version that scans all terms with `startsWith` and sorts; print both timings.
+6. Implement `bump(term)` to increment a count; observe the cost, then batch updates: collect counts for 10 seconds and rebuild offline, and describe the staleness trade-off in `design.md`.
+7. Estimate memory with `process.memoryUsage()` before and after loading and extrapolate to 100M queries.
+
+### Done when
+
+- [ ] `suggest` results match the naive scan for 20 random prefixes.
+- [ ] The trie is at least 50x faster than the scan at 50k terms.
+- [ ] Results are ordered by count and capped at K.
+- [ ] `design.md` explains how to shard the trie (by first characters) and how often to rebuild.
+
+### Stretch
+
+- Add typo tolerance for one edit using a bounded edit-distance search.
+- Add a per-user recent-searches boost.

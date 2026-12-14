@@ -310,3 +310,37 @@ Order and payment state: strong consistency within the order's shard (single-row
 - Swiggy Bytes (Swiggy engineering blog), posts on order management, delivery partner assignment and ETA.
 - Chris Richardson, *Microservices Patterns*, saga and transactional outbox chapters.
 - Alex Xu, *System Design Interview Vol. 2*, chapters on proximity service and nearby friends.
+
+## Hands-on practice
+
+Model the order lifecycle of a food-delivery platform as an explicit state machine with Postgres, so illegal transitions are rejected and every transition is recorded. It exercises the chapter's order state machine, idempotent status updates, and the audit trail.
+
+### Setup
+
+```bash
+docker run -d --name sd-pg -e POSTGRES_PASSWORD=pw -p 5433:5432 postgres:17
+mkdir sd-lab && cd sd-lab && npm init -y && npm install pg
+```
+
+Use `postgres://postgres:pw@localhost:5433/postgres` as the connection string. Node.js 24 is assumed.
+
+### Steps
+
+1. Create tables `orders(id, status, version)` and `order_events(id, order_id, from_status, to_status, created_at)`.
+2. Define the allowed transitions as a JS object: `PLACED -> ACCEPTED|REJECTED`, `ACCEPTED -> PREPARING -> READY -> PICKED_UP -> DELIVERED`, with `CANCELLED` allowed from early states.
+3. Write `transition(orderId, to, expectedVersion)` that runs `UPDATE orders SET status=$1, version=version+1 WHERE id=$2 AND version=$3 AND status = ANY($4)` and inserts the event in the same transaction.
+4. Throw a distinct error when zero rows are updated (stale version or illegal transition).
+5. Write a `node:test` that fires `ACCEPTED` from two concurrent callers with the same expected version and asserts exactly one succeeds.
+6. Add a naive dispatcher: pick the nearest of 5 hard-coded couriers by Euclidean distance and note in `design.md` what a geospatial index would replace.
+
+### Done when
+
+- [ ] Illegal jumps (for example `PLACED -> DELIVERED`) are rejected.
+- [ ] The concurrent-update test passes every run (run it 20 times).
+- [ ] `order_events` contains one row per successful transition, in order.
+- [ ] `design.md` lists what happens if the courier app retries a request after a timeout.
+
+### Stretch
+
+- Add an `Idempotency-Key` column on events so retries are no-ops.
+- Add an ETA estimator and list its inputs.

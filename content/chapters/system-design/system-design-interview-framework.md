@@ -280,3 +280,33 @@ When the main use cases have been traced through the design, the riskiest compon
 - Donne Martin, "The System Design Primer" (GitHub), a curated map of building blocks and example designs.
 - AWS Builders' Library and Google SRE Book, for production-grade thinking about failure, overload and operations.
 - Chapters in this course to read next: [Back-of-the-Envelope Estimation](/chapters/back-of-the-envelope-estimation), [Design URL Shortener](/chapters/design-url-shortener), [Design Rate Limiter](/chapters/design-rate-limiter).
+
+## Hands-on practice
+
+Practice the framework end to end on a small problem: take one prompt, run all the steps with a timer, and produce a written one-page design plus a Mermaid diagram. It exercises requirements, estimation, API, data model, high-level design and deep dive in order.
+
+### Setup
+
+Nothing to install; a text editor and a timer are enough. Optionally, verify your Mermaid with the editor at mermaid.live.
+
+### Steps
+
+1. Pick a prompt: Design a pastebin. Set a 45-minute timer and create `pastebin.md` with the sections: Requirements, Estimation, API, Data model, High-level design, Deep dive, Trade-offs.
+2. Spend 5 minutes on requirements: list 4 functional and 4 non-functional requirements, and 2 explicit out-of-scope items.
+3. Spend 5 minutes on estimation: DAU, write and read QPS, storage over 5 years, with all assumptions written down.
+4. Spend 5 minutes on the API: write each endpoint as an `http` block with method, path, and an example body or response.
+5. Spend 5 minutes on the data model: choose the database and write the table or key layout, with the primary key and indexes you need.
+6. Spend 10 minutes on the high-level design as a Mermaid `flowchart` and 10 minutes on one deep dive (for example id generation or expiry cleanup).
+7. Finish with a bulleted list of the top 3 trade-offs you made and what you would do differently at 100x scale.
+
+### Done when
+
+- [ ] All seven sections exist and you stayed within 45 minutes.
+- [ ] Every number in Estimation traces back to a written assumption.
+- [ ] The diagram renders and every box in it is mentioned in the text.
+- [ ] You can state each trade-off as 'I chose X over Y because Z'.
+
+### Stretch
+
+- Repeat with a different prompt and compare which section ran over time.
+- Do a mock interview with a friend and have them interrupt with a failure scenario.

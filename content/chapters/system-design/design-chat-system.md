@@ -283,3 +283,39 @@ A partitioned, replicated wide-column store keyed by conversation and time bucke
 - WhatsApp engineering talks on Erlang at scale (Rick Reed, "That's 'Billion' with a B").
 - RFC 6455 (The WebSocket Protocol).
 - Related: [WebSockets and Real-Time](/chapters/websockets-real-time), [Message Ordering](/chapters/message-ordering), [Design Notification System](/chapters/design-notification-system), [Design News Feed](/chapters/design-news-feed).
+
+## Hands-on practice
+
+Build a minimal one-to-one chat server over WebSockets-style real-time delivery using only Node.js, with per-conversation message ordering and offline catch-up. It exercises the chapter's ideas: a connection registry, sequence numbers per conversation, and sync-on-reconnect.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+Node.js 24 ships a global `WebSocket` client; for the server use Server-Sent Events over `node:http` (one stream per user) plus `POST /send`, which is enough to model fan-out.
+
+### Steps
+
+1. Create `chat.mjs` with `node:http`. Keep `connections: Map<userId, Set<res>>` and `messages: Map<convId, Message[]>` in memory.
+2. Implement `GET /stream?user=alice` as an SSE endpoint (`content-type: text/event-stream`) that registers the response in `connections` and removes it on `close`.
+3. Implement `POST /send` with body `{conv, from, to, text}`. Assign `seq = messages.get(conv).length + 1`, store it, then push `data: <json>` to every open stream of `to` and `from`.
+4. Implement `GET /sync?conv=...&after=<seq>` returning stored messages with `seq > after`.
+5. Write a `node:test` script that connects Bob, sends 3 messages from Alice, disconnects Bob, sends 2 more, reconnects Bob, and calls `/sync?after=<last seen seq>`.
+6. Draw a Mermaid `sequenceDiagram` in `design.md` of send, fan-out, and reconnect sync, and list what would break with 2 server instances.
+
+### Done when
+
+- [ ] Bob receives messages live in order with strictly increasing `seq`.
+- [ ] After a disconnect, `/sync` returns exactly the missed messages, with no gaps or duplicates.
+- [ ] Closing a stream removes it from `connections` (no leak after 100 connect/disconnect cycles).
+- [ ] `design.md` states how you would route a message to a user connected to another server.
+
+### Stretch
+
+- Add delivery receipts (sent, delivered, read) as per-message state.
+- Make `/send` idempotent using a client-generated message id.

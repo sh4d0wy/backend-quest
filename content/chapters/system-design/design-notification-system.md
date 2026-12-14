@@ -220,3 +220,38 @@ Providers send asynchronous receipts via webhooks or polling; map `provider_msg_
 - [Design Chat System](/chapters/design-chat-system) for real-time in-app delivery, and [Design News Feed](/chapters/design-news-feed) for fan-out.
 - [Dead Letter Queue](/chapters/dead-letter-queue), [Async Processing & Background Jobs](/chapters/async-processing-background-jobs), [Rate Limiting](/chapters/rate-limiting).
 - FCM and APNs documentation; Amazon SNS and SQS developer guides; Alex Xu, *System Design Interview*, the notification system chapter.
+
+## Hands-on practice
+
+Build a notification pipeline with a queue, workers, retries with exponential backoff, per-user dedup and a dead-letter list. It exercises at-least-once delivery, idempotent senders, and failure isolation between channels.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `notify.mjs` with an in-memory queue (array) of `{id, userId, channel, body, attempts}` and a `send(channel, msg)` function that fails randomly 40 percent of the time.
+2. Write a worker loop that takes jobs, calls `send`, and on failure re-queues with delay `min(2**attempts * 100, 5000)` ms plus jitter.
+3. After 5 attempts, move the job to `deadLetter` and log it.
+4. Add dedup: keep a `Set` of `userId:dedupKey` and skip duplicates so a producer retry does not send twice. Note why a real system needs a TTL store.
+5. Add a per-user rate cap (for example 3 per minute) that defers extra notifications instead of dropping them.
+6. Enqueue 1000 jobs and print delivered, retried, dead-lettered and deduped counts.
+7. Draw the flow in Mermaid in `design.md` and mark where a real broker would replace the array.
+
+### Done when
+
+- [ ] Delivered + dead-lettered equals enqueued unique jobs (nothing lost).
+- [ ] Duplicate enqueue of the same dedup key results in one send.
+- [ ] Retry delays visibly grow and include jitter (print them).
+- [ ] You can explain what happens if the worker crashes after `send` but before acknowledging.
+
+### Stretch
+
+- Add separate queues per channel (push, email, SMS) so one slow channel does not block the rest.
+- Add user preferences that suppress a channel.

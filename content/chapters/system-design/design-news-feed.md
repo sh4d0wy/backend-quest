@@ -250,3 +250,38 @@ Insert the post into the author's own feed synchronously (or merge their latest 
 - Instagram Engineering blog posts on feed and Postgres/Redis scaling.
 - Martin Kleppmann, *Designing Data-Intensive Applications*, the Twitter timelines example in chapter 1.
 - Related: [Fan-out: Push vs Pull](/chapters/fan-out-push-vs-pull), [Caching Strategies](/chapters/caching-strategies), [Design Chat System](/chapters/design-chat-system).
+
+## Hands-on practice
+
+Implement both fan-out-on-write and fan-out-on-read for a tiny social feed in memory and compare their costs for a normal user versus a celebrity. It exercises the chapter's central trade-off and the hybrid approach.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `feed.mjs` with `follows: Map<user, Set<user>>` (followers per author), `posts: Map<id, {author, ts, text}>`, and `timelines: Map<user, id[]>`.
+2. Implement `postWrite(author, text)` that stores the post and pushes its id onto every follower's timeline (fan-out on write). Count timeline writes in a counter.
+3. Implement `readPull(user, followees)` that fetches the latest 20 posts from each followee and merges them by `ts` (fan-out on read). Count posts touched.
+4. Generate a graph: 10000 users, a normal author with 200 followers, and one celebrity with 5000 followers. Have each author post 10 times.
+5. Print writes (push) versus reads touched (pull) per post and per feed view for both author types.
+6. Implement the hybrid: push for authors under 1000 followers, pull for celebrities at read time, merging both. Verify it returns the same feed as pure pull.
+7. Draw the architecture as a Mermaid flowchart in `design.md`.
+
+### Done when
+
+- [ ] Push and pull produce identical top-20 feeds for a sample user.
+- [ ] You have printed numbers showing the celebrity push cost blow-up.
+- [ ] The hybrid feed matches pure pull for users who follow a mix of normal and celebrity accounts.
+- [ ] `design.md` states the follower threshold you chose and why.
+
+### Stretch
+
+- Add pagination with a cursor `(ts, id)` and test that no post repeats.
+- Handle unfollow and deleted posts in the timeline.

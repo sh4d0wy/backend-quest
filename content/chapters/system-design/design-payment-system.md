@@ -244,3 +244,38 @@ Success rate per provider and method, p99 latency, count and age of `PENDING` pa
 
 - [Idempotency](/chapters/idempotency), [Saga Pattern](/chapters/saga-pattern), [Transactional Outbox](/chapters/transactional-outbox), [Webhooks](/chapters/webhooks), [Design Notification System](/chapters/design-notification-system).
 - Stripe docs on idempotent requests, PaymentIntents and webhooks; Pat Helland, "Life beyond Distributed Transactions"; Alex Xu, *System Design Interview Vol. 2*, payment system.
+
+## Hands-on practice
+
+Build a double-entry ledger and an idempotent charge endpoint on Postgres. It exercises the chapter's core ideas: idempotency keys, atomic balanced entries, and reconciliation.
+
+### Setup
+
+```bash
+docker run -d --name sd-pg -e POSTGRES_PASSWORD=pw -p 5433:5432 postgres:17
+mkdir sd-lab && cd sd-lab && npm init -y && npm install pg
+```
+
+Use `postgres://postgres:pw@localhost:5433/postgres` as the connection string. Node.js 24 is assumed.
+
+### Steps
+
+1. Create `accounts(id, name)`, `ledger_entries(id, txn_id, account_id, amount_cents, created_at)` and `payments(idempotency_key text primary key, txn_id, status, response jsonb)`.
+2. Write `charge(key, fromAcct, toAcct, cents)` in a transaction: `INSERT INTO payments ... ON CONFLICT (idempotency_key) DO NOTHING`; if it already existed, return the stored response.
+3. Otherwise insert two ledger rows (debit negative, credit positive) with the same `txn_id`, and store the response.
+4. Add a `node:http` endpoint `POST /charge` reading an `Idempotency-Key` header.
+5. Test: send the same request 10 times concurrently with `Promise.all(fetch(...))` and assert one transaction and ten identical responses.
+6. Write a reconciliation query `SELECT txn_id FROM ledger_entries GROUP BY txn_id HAVING SUM(amount_cents) <> 0` and assert it returns zero rows; then insert an unbalanced row by hand and watch it appear.
+7. In `design.md` list the states of a payment (created, authorized, captured, refunded) and what you do on a timeout from the external PSP.
+
+### Done when
+
+- [ ] Ten concurrent identical requests produce exactly one set of ledger rows.
+- [ ] The sum of all ledger amounts is always 0.
+- [ ] Reusing a key with a different amount returns an error (add a request hash to detect this).
+- [ ] The reconciliation query catches a deliberately broken transaction.
+
+### Stretch
+
+- Add refunds as new compensating entries, never updates.
+- Simulate a PSP that times out and show your recovery path.

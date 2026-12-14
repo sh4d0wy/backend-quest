@@ -263,3 +263,38 @@ Detect pages whose raw HTML lacks content and route them to a separate headless-
 - RFC 9309, *Robots Exclusion Protocol*.
 - Alex Xu, *System Design Interview*, chapter "Design a Web Crawler".
 - Common Crawl documentation (commoncrawl.org).
+
+## Hands-on practice
+
+Write a polite single-machine crawler with a frontier queue, URL normalization, dedup, and per-host rate limiting, and run it against a local fake site. It exercises the chapter's frontier, politeness, and duplicate detection.
+
+### Setup
+
+```bash
+mkdir sd-lab && cd sd-lab && npm init -y
+node --version   # 24.x
+```
+
+Only Node.js 24 built-ins are used (`node:http`, `node:test`, `fetch`), so there is nothing else to install.
+
+### Steps
+
+1. Create `site.mjs`, a local `node:http` server generating 500 pages with random links among them (including duplicates, fragments like `#x`, and a few relative URLs and loops).
+2. Create `crawl.mjs` with a frontier array, a `seen` Set, and `normalize(url, base)` that resolves relatives, drops fragments, lowercases the host, and strips trailing slashes.
+3. Extract links with a simple regex over `href="..."` and enqueue unseen ones.
+4. Implement politeness: a per-host `nextAllowedAt` timestamp so requests to one host are at least 100 ms apart, while hosts are interleaved.
+5. Add concurrency of 8 workers using `Promise` loops and a depth limit.
+6. Add content dedup: hash each page body with SHA-256 and skip link extraction for duplicate content.
+7. Print pages crawled, duplicates skipped, and total time; compute pages/sec and extrapolate to 1 billion pages in `design.md`.
+
+### Done when
+
+- [ ] Every reachable page is fetched exactly once.
+- [ ] Loops and fragment variants do not cause refetches.
+- [ ] Request spacing per host is at least your configured delay (log timestamps to check).
+- [ ] `design.md` explains how to partition the frontier by host across machines.
+
+### Stretch
+
+- Respect `robots.txt` served by your fake site.
+- Add a Bloom filter for the `seen` set and measure the false positive rate.
