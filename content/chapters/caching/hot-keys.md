@@ -185,3 +185,32 @@ Writes cost N times more, copies can disagree briefly, invalidation must touch a
 - AWS DynamoDB docs: "Designing partition keys to distribute your workload evenly" and write sharding.
 - Redis docs: `--hotkeys`, `OBJECT FREQ`, LFU eviction.
 - Related chapters: [Eviction Policies](/chapters/eviction-policies), [Sharding & Partitioning](/chapters/sharding-partitioning), [Load Balancing](/chapters/load-balancing).
+
+## Hands-on practice
+
+Create a hot key in a sharded cache, measure the skew, then spread it across replicas. This exercises the chapter's core idea: one key can overload one shard no matter how many shards you add.
+
+### Setup
+
+Node.js 24 only. Simulate 4 shards as 4 `Map`s plus per-shard request counters, using hash-mod routing (`hash(key) % 4`).
+
+### Steps
+
+1. Implement `route(key)` with a simple string hash and 4 shard counters.
+2. Generate 100000 requests where 30 percent hit `product:42` and the rest are spread over 10000 keys.
+3. Print per-shard request counts and the max/mean ratio.
+4. Add key splitting: for the hot key, read from `product:42#0..#7` chosen at random (writes go to all replicas).
+5. Re-run and print the new per-shard counts.
+6. Add a small in-process L1 cache with a 1 s TTL in front of the shards and print how many requests still reach shards.
+
+### Done when
+
+- [ ] Step 3 clearly shows one shard with far more traffic than the others.
+- [ ] After key splitting, the max/mean ratio drops close to 1.
+- [ ] A write to the hot key updates every replica, verified by reading each one.
+- [ ] You can name the trade-off (extra memory and write fan-out versus balanced reads).
+
+### Stretch
+
+- Detect hot keys automatically with a sliding count and split only those.
+- Explain what breaks if replica suffixes aren't invalidated together.

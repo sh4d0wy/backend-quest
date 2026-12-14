@@ -192,3 +192,32 @@ Completeness (every committed change, from any writer, is seen), ordering (commi
 - Martin Kleppmann, "Designing Data-Intensive Applications", chapters on replication and consistency.
 - Debezium documentation on change data capture.
 - Related chapters: [Cache Invalidation & TTL](/chapters/cache-invalidation-ttl), [Caching Strategies](/chapters/caching-strategies), [Distributed Caching](/chapters/distributed-caching), [Event-Driven Architecture](/chapters/event-driven-architecture).
+
+## Hands-on practice
+
+Run Postgres and Redis, reproduce a stale-cache race on the database and cache, then fix it with delete-on-write. This exercises the chapter's core idea: the order of the DB write and the cache update decides whether the cache can be wrong.
+
+### Setup
+
+Docker and Node.js 24. Run `docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17` and `docker run -d --name redis -p 6379:6379 redis:7`, then `npm i pg ioredis`. Create `CREATE TABLE items (id int PRIMARY KEY, price int);` and insert row `(1, 100)`.
+
+### Steps
+
+1. Write `readItem(id)` as cache-aside (`GET item:1`, else query Postgres and `SET item:1 ... EX 60`).
+2. Write `updateAndSet(id, price)` that updates Postgres then `SET`s the cache.
+3. Run two concurrent updates (price 200 and 300) with injected random delays between the DB write and the cache write; loop until the cache and DB disagree and print both.
+4. Write `updateAndDelete(id, price)`: update Postgres, then `DEL item:1`.
+5. Re-run the loop and show the cache never stays wrong after the readers repopulate it.
+6. Reproduce the remaining race (slow reader sets an old value after the delete) with a forced delay, and add a short TTL as the safety net.
+
+### Done when
+
+- [ ] You reproduced a permanent mismatch between Postgres and Redis with update-then-set.
+- [ ] Delete-on-write left no permanent mismatch in 1000 loop runs.
+- [ ] You can show the delete-then-stale-set race and how the TTL bounds it.
+- [ ] You can explain why "update the cache" is harder than "delete the cache".
+
+### Stretch
+
+- Implement delayed double-delete and measure whether the race window closes.
+- Compare with a version column checked in a Lua script before `SET`.

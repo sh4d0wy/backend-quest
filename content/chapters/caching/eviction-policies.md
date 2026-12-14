@@ -256,3 +256,32 @@ Admission decides whether a new entry should enter the cache at all, rather than
 - Caffeine wiki, "Efficiency" and "Simulator".
 - Belady, "A study of replacement algorithms for a virtual-storage computer" (1966).
 - LeetCode 146 (LRU Cache) and 460 (LFU Cache).
+
+## Hands-on practice
+
+Implement LRU and LFU caches and compare hit ratios on a skewed workload, then see Redis do it for real. This exercises the chapter's core idea: the eviction policy decides which entries survive when the cache is full.
+
+### Setup
+
+Node.js 24. For the Redis part: `docker run -d --name redis -p 6379:6379 redis:7`.
+
+### Steps
+
+1. Implement an LRU class with `get(k)` and `set(k, v)` using a `Map` (re-insert on access, delete the first key when over capacity).
+2. Implement a FIFO and a simple LFU (a Map of key to count plus a scan for the minimum) with the same interface.
+3. Generate 100000 requests over 1000 keys using a Zipf-like distribution (for example `Math.floor(1000 * Math.random() ** 3)`), plus a scan phase that touches every key once.
+4. Run each policy at capacity 100 and print the hit ratio.
+5. In Redis, run `CONFIG SET maxmemory 1mb` and `CONFIG SET maxmemory-policy allkeys-lru`, load keys until memory is full, and check `INFO stats` for `evicted_keys`.
+6. Switch to `noeviction`, repeat, and record the error when writing.
+
+### Done when
+
+- [ ] All three policies share one interface and pass a small `node:test` check.
+- [ ] You have a table of hit ratios and can explain why LRU or LFU wins on your workload.
+- [ ] The scan phase visibly hurts LRU more than LFU.
+- [ ] Redis reports a non-zero `evicted_keys` with an LRU policy and an `OOM` error with `noeviction`.
+
+### Stretch
+
+- Add Redis's `allkeys-lfu` policy and compare with your LFU.
+- Implement approximate LRU by sampling 5 random keys.

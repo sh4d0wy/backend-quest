@@ -244,3 +244,32 @@ So keys written at the same time do not all expire at the same time. A random sp
 - Nishtala et al., "Scaling Memcache at Facebook" (NSDI 2013), the lease mechanism.
 - Redis docs: `SET` with `NX`/`PX`, and the distributed locks pattern.
 - Related chapters: [Cache Invalidation & TTL](/chapters/cache-invalidation-ttl), [Hot Keys](/chapters/hot-keys), [Distributed Caching](/chapters/distributed-caching), [Redis Basics & Data Structures](/chapters/redis-basics).
+
+## Hands-on practice
+
+Trigger a cache stampede on an expiring hot key and fix it with request coalescing. This exercises the chapter's core idea: when a hot key expires, many concurrent misses must not all hit the database.
+
+### Setup
+
+Node.js 24 only. Simulate the database with an async function that takes 200 ms and increments a counter.
+
+### Steps
+
+1. Write `slowQuery()` that sleeps 200 ms and increments `dbCalls`.
+2. Write a `Map`-based cache-aside `get(key)` with a 1 s TTL.
+3. Fire 200 concurrent `get('hot')` calls with `Promise.all` on a cold cache and print `dbCalls` (expect close to 200).
+4. Add single-flight: keep a `Map<string, Promise>` of in-flight loads so concurrent misses share one promise, and delete the entry in `finally`.
+5. Repeat step 3 and confirm `dbCalls` is 1.
+6. Add stale-while-revalidate: serve the expired value immediately and refresh in the background; measure p99 latency across the expiry boundary.
+
+### Done when
+
+- [ ] The naive version makes roughly as many DB calls as requests.
+- [ ] The single-flight version makes exactly one call for 200 concurrent requests.
+- [ ] A failed load is not cached forever (the in-flight entry is removed on rejection).
+- [ ] You can explain why in-process coalescing doesn't solve it across multiple servers.
+
+### Stretch
+
+- Replace coalescing with a Redis lock (`SET lock:hot 1 NX PX 5000`) and test with two Node processes.
+- Add TTL jitter and show spread expiries for 1000 keys.

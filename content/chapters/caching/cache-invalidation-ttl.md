@@ -277,3 +277,32 @@ Do not rely on purging. Use content-hashed (fingerprinted) URLs with a long immu
 - Debezium documentation, "Change data capture for cache invalidation".
 - DHH, "How key-based cache expiration works" (37signals).
 - RFC 9111, *HTTP Caching*, and RFC 5861 (`stale-while-revalidate`).
+
+## Hands-on practice
+
+Reproduce a stale read caused by TTL-only caching, then fix it with explicit invalidation and versioned keys. This exercises the chapter's core idea: TTL bounds staleness, but only invalidation (or never-reused keys) removes it.
+
+### Setup
+
+Node.js 24 only. Use a `Map` with expiry timestamps as the cache and an in-memory object as the "database".
+
+### Steps
+
+1. Write `cacheGet(key)` and `cacheSet(key, value, ttlMs)` backed by a Map storing `expiresAt`.
+2. Write `getProduct(id)` (cache-aside, TTL 5 s) and `updateProduct(id, patch)` that only writes the DB.
+3. Update a product and read it immediately; print the stale value and measure how long staleness lasted.
+4. Add `cache.delete('product:' + id)` to `updateProduct` and show the stale read is gone.
+5. Reproduce the race: a slow reader fetches the old row, an update deletes the key, then the reader sets the old value. Simulate it with `await sleep()` calls in a script.
+6. Switch to versioned keys (`product:{id}:v{version}` with the version stored in a separate key) and show the race no longer leaves stale data readable.
+
+### Done when
+
+- [ ] You saw a stale read last up to the TTL with TTL-only caching.
+- [ ] Delete-on-write removes the stale read in the sequential case.
+- [ ] Your script reproduces the delete-then-set race and prints the stale value.
+- [ ] The versioned-key variant never serves the old value after the version bump.
+
+### Stretch
+
+- Add a short TTL as a safety net to the versioned variant and explain why it is still useful.
+- Add jitter to the TTLs and chart expiry times for 100 keys.

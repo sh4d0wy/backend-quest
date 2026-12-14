@@ -208,3 +208,33 @@ It lets a cache answer immediately with a slightly stale copy while it refreshes
 - MDN, "HTTP caching" guide and the `Cache-Control` reference.
 - web.dev, "Prevent unnecessary network requests with the HTTP Cache".
 - Related chapters: [Caching Strategies](/chapters/caching-strategies), [Cache Invalidation & TTL](/chapters/cache-invalidation-ttl), [CDN & Object Storage](/chapters/cdn-object-storage), [HTTP Methods & Status Codes](/chapters/http-methods-status-codes).
+
+## Hands-on practice
+
+Build a small `node:http` server that uses `Cache-Control`, `ETag` and conditional requests, and watch the behavior with curl. This exercises the chapter's core idea: validators let clients revalidate cheaply with a 304 instead of re-downloading.
+
+### Setup
+
+Node.js 24 and curl. No packages are needed; use `node:http` and `node:crypto`.
+
+### Steps
+
+1. Serve `/data.json` returning a JSON body with `Cache-Control: max-age=10`.
+2. Compute an ETag as a hash of the body and send it in the `ETag` header.
+3. Handle `If-None-Match`: when it matches, respond `304` with no body.
+4. Run `curl -i localhost:3000/data.json` and note the headers, then `curl -i -H 'If-None-Match: "<etag>"' localhost:3000/data.json`.
+5. Add `/api/me` with `Cache-Control: private, no-store` and `Vary: Authorization` on a shared endpoint; explain each header.
+6. Add `/app.<hash>.js` with `Cache-Control: public, max-age=31536000, immutable` and describe how a new deploy changes the URL.
+7. Open the server in a browser, reload and hard-reload, and compare the Network tab (from cache, 304, 200).
+
+### Done when
+
+- [ ] The second curl with `If-None-Match` returns `304` and an empty body.
+- [ ] Changing the data changes the ETag and returns `200` again.
+- [ ] `/api/me` is never stored (no cache hits in the browser).
+- [ ] You can explain `no-cache` versus `no-store`.
+
+### Stretch
+
+- Add `Last-Modified` and `If-Modified-Since` handling.
+- Add `stale-while-revalidate=30` and observe the browser behavior.

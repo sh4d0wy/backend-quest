@@ -330,3 +330,32 @@ Pub/Sub is fire-and-forget: no storage, no acks, offline subscribers miss messag
 - Josiah Carlson, *Redis in Action*.
 - Redis University (free courses: RU101, RU102JS for Node.js).
 - Valkey project documentation (valkey.io).
+
+## Hands-on practice
+
+Use Redis as a real cache, queue and counter from `redis-cli`, then observe expiry and memory behavior. This exercises the core idea of the chapter: Redis data structures (strings, hashes, lists, sorted sets) and TTLs are chosen per use case.
+
+### Setup
+
+Docker and Node.js 24. Run `docker run -d --name redis -p 6379:6379 redis:7`, then open a shell with `docker exec -it redis redis-cli`.
+
+### Steps
+
+1. Cache a value with `SET user:1 '{"name":"Ada"}' EX 10` and watch `TTL user:1` count down; confirm `GET user:1` returns nil after expiry.
+2. Build a counter with `INCR hits:home` and show it is atomic by running `redis-cli INCR hits:home` from two terminals in a loop.
+3. Store a user as a hash (`HSET user:2 name Ada plan pro`) and read one field with `HGET`.
+4. Build a leaderboard with `ZADD board 120 ada 90 bob`, then `ZREVRANGE board 0 2 WITHSCORES`.
+5. Build a simple queue with `LPUSH jobs a b c` and `BRPOP jobs 0` from a second terminal.
+6. Run `INFO memory` and `CONFIG SET maxmemory 2mb`, then fill keys with a loop until `INFO stats` shows `evicted_keys` or errors appear (set `maxmemory-policy allkeys-lru` first).
+
+### Done when
+
+- [ ] A key with `EX 10` disappears after 10 seconds and `TTL` returns `-2`.
+- [ ] Two concurrent `INCR` loops of 1000 each end at exactly 2000.
+- [ ] The sorted set returns members in descending score order.
+- [ ] You can explain why the queue used `BRPOP` instead of polling.
+
+### Stretch
+
+- Use `SCAN 0 MATCH user:* COUNT 100` instead of `KEYS` and explain why.
+- Persist with `appendonly yes`, restart the container, and check the data survived.

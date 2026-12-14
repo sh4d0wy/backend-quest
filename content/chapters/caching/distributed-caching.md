@@ -198,3 +198,32 @@ From the write path or the database change stream, published to all instances (P
 - Redis documentation, "Redis Cluster specification" and "Client-side caching".
 - Amazon, "Dynamo: Amazon's Highly Available Key-value Store" (SOSP 2007).
 - Alex Xu, *System Design Interview*, chapter "Design Consistent Hashing".
+
+## Hands-on practice
+
+Compare modulo hashing with consistent hashing when a cache node is added. This exercises the chapter's core idea: how keys are partitioned across nodes decides how much cache is lost on a topology change.
+
+### Setup
+
+Node.js 24 only, using `node:crypto` for hashing. No services needed.
+
+### Steps
+
+1. Generate 10000 keys (`key:0` to `key:9999`).
+2. Implement `modRoute(key, nodes)` using the first 4 bytes of `crypto.createHash('md5')` modulo `nodes.length`.
+3. Map all keys with 4 nodes, then with 5, and print the percentage of keys that moved.
+4. Implement a hash ring with 100 virtual nodes per server: a sorted array of points and a binary search for the first point at or after the key hash (wrapping around).
+5. Repeat the 4-to-5 node experiment on the ring and print the percentage moved.
+6. Print the key count per node on the ring with 1 versus 100 virtual nodes.
+
+### Done when
+
+- [ ] Modulo hashing moves roughly 80 percent of keys when going 4 to 5 nodes.
+- [ ] The ring moves roughly 20 percent (about 1/5).
+- [ ] With 100 virtual nodes the load per node is visibly more even than with 1.
+- [ ] A `node:test` file asserts the ring routes the same key to the same node repeatedly.
+
+### Stretch
+
+- Remove a node from the ring and verify only that node's keys move.
+- Add weighted nodes by giving a larger server more virtual points.

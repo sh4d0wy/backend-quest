@@ -304,3 +304,32 @@ No, not by itself. Acknowledging before the data reaches durable storage violate
 - AWS Whitepaper, "Database Caching Strategies Using Redis" (lazy loading and write-through).
 - Redis documentation, "Client-side caching" and "Using Redis as an LRU cache".
 - Microsoft Azure Architecture Center, "Cache-Aside pattern".
+
+## Hands-on practice
+
+Implement cache-aside and write-through over a slow fake database and measure the difference. This exercises the chapter's core idea: where the cache sits and who is responsible for filling and updating it.
+
+### Setup
+
+Node.js 24 only. Use a `Map` as the cache and `setTimeout`-based `slowDb` (100 ms per read/write) so no services are required.
+
+### Steps
+
+1. Write `slowDb.get(id)` and `slowDb.set(id, value)` with a 100 ms delay and a call counter.
+2. Implement cache-aside: `async function getUser(id)` checks the Map, falls back to `slowDb.get`, then fills the Map with a TTL.
+3. Replay 1000 reads with a skewed key distribution (for example 80 percent on 10 hot keys) and print hit ratio and total DB calls.
+4. Implement write-through: `updateUser(id, v)` writes the DB and the cache together; confirm the next read is a hit.
+5. Implement write-behind with a queue flushed every 500 ms and show writes are batched but lost if you kill the process before a flush.
+6. Print a small table of hit ratio, p50 latency and DB calls for each strategy.
+
+### Done when
+
+- [ ] Cache-aside reduces DB reads by well over 50 percent on the skewed workload.
+- [ ] After `updateUser`, `getUser` under write-through returns the new value without a DB read.
+- [ ] You can demonstrate data loss in write-behind by exiting before a flush.
+- [ ] You can state which strategy you'd pick for a read-heavy profile service and why.
+
+### Stretch
+
+- Add negative caching for missing ids and show the effect.
+- Add read-through by moving the loader into a `Cache` class.

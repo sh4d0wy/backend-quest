@@ -259,3 +259,33 @@ Use request collapsing/coalescing so concurrent misses make one origin fetch, an
 - MDN, "HTTP caching" and RFC 9111 (`Cache-Control` semantics), RFC 8246 (`immutable`), RFC 5861 (`stale-while-revalidate`, `stale-if-error`).
 - Netflix Technology Blog, "Open Connect".
 - Cloudflare Learning Center, "What is a CDN?" and "Anycast".
+
+## Hands-on practice
+
+Run an S3-compatible object store locally, upload a file, and give out a time-limited pre-signed URL. This exercises the chapter's core idea: serve large static objects from object storage via signed URLs and cacheable headers, not through your app server.
+
+### Setup
+
+Docker and Node.js 24. Run `docker run -d --name minio -p 9000:9000 -p 9001:9001 -e MINIO_ROOT_USER=admin -e MINIO_ROOT_PASSWORD=password123 minio/minio server /data --console-address ":9001"`, then `npm i @aws-sdk/client-s3 @aws-sdk/s3-request-presigner`.
+
+### Steps
+
+1. Open `http://localhost:9001`, log in, and create a bucket named `media` (keep it private).
+2. Create an `S3Client` with `endpoint: 'http://localhost:9000'`, `forcePathStyle: true` and the admin credentials.
+3. Upload `logo.png` with `PutObjectCommand` and `CacheControl: 'public, max-age=31536000, immutable'`, using a content-hash filename such as `logo.3f2a.png`.
+4. Generate a pre-signed GET URL with `getSignedUrl(client, new GetObjectCommand({...}), { expiresIn: 30 })` and download it with curl.
+5. Wait 30 seconds and retry; record the error.
+6. Request the object without a signature and record the status.
+7. Run `curl -I` on the signed URL and check the `Cache-Control` and `ETag` headers.
+
+### Done when
+
+- [ ] The signed URL downloads the file before expiry and fails after.
+- [ ] The unsigned request is rejected with 403.
+- [ ] The object carries the immutable `Cache-Control` header you set.
+- [ ] You can sketch where a CDN would sit in front of this bucket and what the cache key would be.
+
+### Stretch
+
+- Generate a pre-signed PUT URL and upload straight from curl.
+- Put Nginx with `proxy_cache` in front of MinIO as a toy CDN and show an `X-Cache: HIT` header.

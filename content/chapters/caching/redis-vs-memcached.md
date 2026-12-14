@@ -176,3 +176,31 @@ Redis: atomic `INCR` plus `EXPIRE` (or a Lua script / sorted set for sliding win
 - Memcached wiki: "Overview", slab allocator and extstore notes.
 - Nishtala et al., "Scaling Memcache at Facebook" (NSDI 2013).
 - Related chapters: [Redis Basics & Data Structures](/chapters/redis-basics), [Distributed Caching](/chapters/distributed-caching), [Hot Keys](/chapters/hot-keys), [Caching Strategies](/chapters/caching-strategies).
+
+## Hands-on practice
+
+Run Redis and Memcached side by side and compare what each can express. This exercises the chapter's core trade-off: Memcached is a simple, multithreaded string cache, while Redis offers rich types, persistence and replication.
+
+### Setup
+
+Docker and Node.js 24. Run `docker run -d --name redis -p 6379:6379 redis:7` and `docker run -d --name memcached -p 11211:11211 memcached:1.6`. Talk to Memcached with `printf 'stats\r\nquit\r\n' | nc localhost 11211`.
+
+### Steps
+
+1. In Memcached, run `printf 'set a 0 30 5\r\nhello\r\nget a\r\nquit\r\n' | nc localhost 11211` and read the reply.
+2. Do the same in Redis: `SET a hello EX 30` and `GET a`.
+3. Try to store a leaderboard in each: Redis with `ZADD`, Memcached by serializing a JSON blob into one key.
+4. Update one member's score in both and note what you had to read and write back in Memcached (read-modify-write, race-prone).
+5. Restart both containers (`docker restart ...`) and check which still has the key after enabling `--appendonly yes` on Redis.
+6. Write a one-page table: features you needed (types, persistence, atomic ops, eviction, multithreading) versus which store supplied them.
+
+### Done when
+
+- [ ] You ran the same get/set flow against both stores.
+- [ ] You demonstrated a Redis-only capability (sorted set, atomic `INCR` on a hash field, or persistence).
+- [ ] Your table ends with a recommendation for one concrete workload (for example, session store versus HTML fragment cache).
+
+### Stretch
+
+- Use `memcached` `incr` and compare its atomicity with Redis `INCR`.
+- Benchmark with `redis-benchmark -t set,get -n 100000`.
