@@ -273,7 +273,7 @@ A chapter file exists only once it is written; topics without a file are "not ye
 
 **`content/subjects.json`**: array, in display order.
 ```json
-[{ "slug": "backend", "title": "Backend", "order": 1 }, { "slug": "dsa", "title": "DSA", "order": 2 }]
+[{ "slug": "backend", "title": "Backend + System Design", "order": 1 }, { "slug": "dsa", "title": "DSA", "order": 2 }]
 ```
 
 **`content/categories.json`**: array, grouped by subject, each subject in course order. `order` restarts at 1 in each subject; `subject` must be a slug from `subjects.json`.

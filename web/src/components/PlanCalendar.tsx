@@ -9,7 +9,7 @@ import { Check, ExternalLink, LoadError, Loading, Lock } from "./ui";
 type PlanResponse = { plan: Plan | null };
 
 const FACE = { sad: "😞", smile: "🙂", starry: "🤩" } as const;
-const SUBJECTS: Record<string, string> = { backend: "Backend", dsa: "DSA" };
+const SUBJECTS: Record<string, string> = { backend: "Backend + System Design", dsa: "DSA" };
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 // Plan dates are plain YYYY-MM-DD in the server's zone; read and format them as UTC so the browser zone never shifts a day.
@@ -189,7 +189,7 @@ export function PlanCalendar() {
         <div className="min-w-0 flex-1">
           <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">90-day plan</p>
           <h2 id="plan-title" className="mt-1 font-display text-3xl font-bold tracking-tight">
-            Finish Backend + DSA in 90 days
+            Finish Backend + System Design + DSA in 90 days
           </h2>
           <p className="mt-2 max-w-2xl text-ink-400">
             Every day gets a short list of chapters, exercises and LeetCode problems in course order. Each day earns a face: 😞 under half done, 🙂
