@@ -2,7 +2,7 @@
 title: Multi-Region Deployment
 slug: multi-region-deployment
 category: devops-observability
-order: 11
+order: 12
 must: false
 xp: 10
 summary: Run a system in more than one geographic region for lower latency, higher availability and regulatory compliance, and manage the data consistency it costs.

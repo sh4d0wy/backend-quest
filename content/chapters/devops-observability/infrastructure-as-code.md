@@ -2,7 +2,7 @@
 title: Infrastructure as Code
 slug: infrastructure-as-code
 category: devops-observability
-order: 10
+order: 11
 must: false
 xp: 10
 summary: Define servers, networks and databases in versioned code and apply it with tools, so environments are reproducible, reviewable and recoverable.

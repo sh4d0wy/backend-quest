@@ -2,7 +2,7 @@
 title: Autoscaling
 slug: autoscaling
 category: devops-observability
-order: 5
+order: 6
 must: false
 xp: 10
 summary: Scale capacity up and down automatically with demand, choosing the right metric, thresholds and cooldowns, in Kubernetes and on cloud VMs and queues.

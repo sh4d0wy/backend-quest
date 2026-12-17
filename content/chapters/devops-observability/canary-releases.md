@@ -2,7 +2,7 @@
 title: Canary Releases
 slug: canary-releases
 category: devops-observability
-order: 8
+order: 9
 must: true
 xp: 20
 summary: Expose a new version to a small slice of real traffic first, compare it against the old version, and expand or abort based on metrics.

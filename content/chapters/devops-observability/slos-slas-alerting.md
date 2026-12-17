@@ -2,7 +2,7 @@
 title: SLOs, SLAs & Alerting
 slug: slos-slas-alerting
 category: devops-observability
-order: 2
+order: 3
 must: false
 xp: 10
 summary: Define reliability as a measurable target (SLI, SLO, SLA), spend the error budget deliberately, and alert on user pain instead of noise.

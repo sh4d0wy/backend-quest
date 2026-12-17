@@ -100,6 +100,7 @@
  "load-testing": "Simulating many concurrent users or requests against a system to measure its performance and find its limits before real traffic does.",
  "disaster-recovery": "The plan and tooling to restore a system after a major failure, defined by RPO (how much data loss is acceptable) and RTO (how long recovery may take).",
  "logging-metrics-tracing": "The three pillars of observability: logs record individual events, metrics are numeric measurements over time, and traces follow one request across services.",
+ "logging-monitoring-tools": "Morgan writes HTTP request logs in Express, Prometheus scrapes and stores numeric metrics, and Grafana queries them to build dashboards and alerts.",
  "slos-slas-alerting": "An SLO is an internal reliability target, an SLA is a contractual promise to customers with consequences, and alerting notifies engineers when a service risks missing them.",
  "docker-containers": "A container packages an application with its dependencies into an isolated, portable unit that shares the host kernel, and Docker is the tool to build and run them.",
  "kubernetes-basics": "An orchestrator that runs containers across a cluster of machines, handling scheduling, scaling, networking and self-healing based on declared desired state.",

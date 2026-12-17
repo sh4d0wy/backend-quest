@@ -256,7 +256,7 @@ interface JudgeResult {
 Verdict meanings: **CE** the file does not parse; **RE** it threw, rejected, called `process.exit`, the entry is not an exported function, the return value is not serializable, or output exceeded the 1 MB sandbox cap; **TLE** over `timeLimitMs`; **MLE** over `memoryLimitMb` heap or the container memory limit; **WA** returned a different value; **AC** equal.
 
 ## Chapter content format (owner: content)
-Human-readable topic list: `.claude/context/curriculum.md` (all 128 topics, slugs, MUST flags).
+Human-readable topic list: `.claude/context/curriculum.md` (all 129 Backend topics, slugs, MUST flags).
 
 **Layout**
 ```

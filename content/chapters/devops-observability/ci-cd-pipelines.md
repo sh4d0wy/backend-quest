@@ -2,7 +2,7 @@
 title: CI/CD Pipelines
 slug: ci-cd-pipelines
 category: devops-observability
-order: 6
+order: 7
 must: true
 xp: 20
 summary: Automate build, test and release so every commit is verified and deployable, and understand the stages, branching, artifact and rollback practices that make delivery fast and safe.

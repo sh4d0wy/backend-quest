@@ -2,7 +2,7 @@
 title: Feature Flags
 slug: feature-flags
 category: devops-observability
-order: 9
+order: 10
 must: false
 xp: 10
 summary: Wrap new behaviour in runtime switches so you can deploy code without releasing it, ramp it gradually, and turn it off instantly.

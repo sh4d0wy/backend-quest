@@ -2,7 +2,7 @@
 title: Docker & Containers
 slug: docker-containers
 category: devops-observability
-order: 3
+order: 4
 must: true
 xp: 20
 summary: How containers isolate processes using Linux kernel features, how images and layers work, and how to build small, secure, production-ready Node.js images.

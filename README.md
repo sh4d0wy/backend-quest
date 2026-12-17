@@ -4,13 +4,13 @@ A gamified, self-paced course in backend engineering. It is open source: anyone 
 
 ## What it does
 
-- **Curriculum:** 128 topics in 10 categories, from backend architecture and database design to caching, messaging, security, observability and real-world system design. 66 topics are marked ★ MUST (frequently asked in interviews) and are covered in more depth and worth more XP.
+- **Curriculum:** 129 topics in 10 categories, from backend architecture and database design to caching, messaging, security, observability and real-world system design. 66 topics are marked ★ MUST (frequently asked in interviews) and are covered in more depth and worth more XP.
 - **Chapters:** long-form Markdown with Mermaid diagrams, images, code samples, real-world examples, trade-offs, common pitfalls, interview questions with model answers, and further reading.
 - **Strict sequential unlocking:** chapters open one at a time in course order. You unlock the next one by marking the current one read.
 - **XP and streaks:** you earn XP for the first read of a chapter and the first accepted solution to an exercise. Any day you earn XP extends your streak.
 - **Judge:** exercises open in a Monaco editor. Submissions run in a throwaway Docker container with no network and with time and memory limits. Each submission gets one of the verdicts `AC`, `WA`, `TLE`, `MLE`, `RE` or `CE`.
 
-> **Status:** early access. The full curriculum is seeded, but only 4 of 128 chapters (and 3 exercises) are written so far. Unwritten topics show as "coming soon", and because chapters unlock strictly in order, an unwritten chapter at the frontier blocks progress until it exists. `git pull` regularly for new chapters; your progress is kept.
+> **Status:** early access. All 129 Backend chapters are written, but there are only 3 judged exercises. `git pull` regularly for new content; your progress is kept.
 
 ## Stack
 

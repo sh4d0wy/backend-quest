@@ -7,7 +7,7 @@
  {"subject":"backend","slug":"distributed-systems","title":"Distributed Systems & Scalability","order":6,"topicCount":12,"mustCount":9},
  {"subject":"backend","slug":"messaging","title":"Message Queues & Event-Driven Systems","order":7,"topicCount":13,"mustCount":8},
  {"subject":"backend","slug":"performance-reliability","title":"Performance & Reliability","order":8,"topicCount":12,"mustCount":4},
- {"subject":"backend","slug":"devops-observability","title":"DevOps, Deployment & Observability","order":9,"topicCount":11,"mustCount":5},
+ {"subject":"backend","slug":"devops-observability","title":"DevOps, Deployment & Observability","order":9,"topicCount":12,"mustCount":5},
  {"subject":"backend","slug":"system-design","title":"Real-World System Design","order":10,"topicCount":17,"mustCount":2},
  {"subject":"dsa","slug":"dsa-foundations","title":"DSA Foundations","order":1,"topicCount":4,"mustCount":3},
  {"subject":"dsa","slug":"dsa-arrays-hashing","title":"Arrays & Hashing","order":2,"topicCount":4,"mustCount":3},

@@ -1,7 +1,7 @@
 # Curriculum
 
 Owner: content. Transcribed from `topics_to_cover/*.png` (10 category screenshots numbered 01/10 ... 10/10, plus one "Asked in interviews = ★ MUST" summary).
-Totals: 128 topics, 66 ★ MUST (per-category MUST counts below match the badges on every screenshot).
+Totals: 129 topics (128 from the screenshots plus `logging-monitoring-tools`, added by user request), 66 ★ MUST (per-category MUST counts below match the badges on every screenshot).
 
 Conventions:
 - `#` is the topic number as printed on the screenshot; it is the chapter's `order` within its category.
@@ -20,9 +20,9 @@ Conventions:
 | 06 | Distributed Systems & Scalability | distributed-systems | 12 | 9 |
 | 07 | Message Queues & Event-Driven Systems | messaging | 13 | 8 |
 | 08 | Performance & Reliability | performance-reliability | 12 | 4 |
-| 09 | DevOps, Deployment & Observability | devops-observability | 11 | 5 |
+| 09 | DevOps, Deployment & Observability | devops-observability | 12 | 5 |
 | 10 | Real-World System Design | system-design | 17 | 2 |
-| | **Total** | | **128** | **66** |
+| | **Total** | | **129** | **66** |
 
 ## 01 API Design & Communication (`api-design`, 14 topics, 11 MUST)
 
@@ -164,21 +164,22 @@ Conventions:
 | 11 | | Load Testing | load-testing |
 | 12 | | Disaster Recovery (RPO, RTO) | disaster-recovery |
 
-## 09 DevOps, Deployment & Observability (`devops-observability`, 11 topics, 5 MUST)
+## 09 DevOps, Deployment & Observability (`devops-observability`, 12 topics, 5 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
 | 01 | ★ | Logging, Metrics & Tracing | logging-metrics-tracing |
-| 02 | | SLOs, SLAs & Alerting | slos-slas-alerting |
-| 03 | ★ | Docker & Containers | docker-containers |
-| 04 | | Kubernetes Basics | kubernetes-basics |
-| 05 | | Autoscaling | autoscaling |
-| 06 | ★ | CI/CD Pipelines | ci-cd-pipelines |
-| 07 | ★ | Blue-Green Deployment | blue-green-deployment |
-| 08 | ★ | Canary Releases | canary-releases |
-| 09 | | Feature Flags | feature-flags |
-| 10 | | Infrastructure as Code | infrastructure-as-code |
-| 11 | | Multi-Region Deployment | multi-region-deployment |
+| 02 | | Logging & Monitoring Tools: Morgan, Prometheus & Grafana | logging-monitoring-tools |
+| 03 | | SLOs, SLAs & Alerting | slos-slas-alerting |
+| 04 | ★ | Docker & Containers | docker-containers |
+| 05 | | Kubernetes Basics | kubernetes-basics |
+| 06 | | Autoscaling | autoscaling |
+| 07 | ★ | CI/CD Pipelines | ci-cd-pipelines |
+| 08 | ★ | Blue-Green Deployment | blue-green-deployment |
+| 09 | ★ | Canary Releases | canary-releases |
+| 10 | | Feature Flags | feature-flags |
+| 11 | | Infrastructure as Code | infrastructure-as-code |
+| 12 | | Multi-Region Deployment | multi-region-deployment |
 
 ## 10 Real-World System Design (`system-design`, 17 topics, 2 MUST)
 

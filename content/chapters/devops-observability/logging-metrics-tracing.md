@@ -316,6 +316,7 @@ Do log structured events with identifiers, outcome and timing, at a sensible lev
 - Cindy Sridharan, *Distributed Systems Observability* (O'Reilly, free ebook).
 - W3C Trace Context specification.
 - Related chapters: [SLOs, SLAs & alerting](/chapters/slos-slas-alerting), [latency percentiles](/chapters/latency-percentiles), [health checks](/chapters/health-checks), [service mesh](/chapters/service-mesh).
+- Hands-on tooling: [Morgan, Prometheus & Grafana](/chapters/logging-monitoring-tools).
 
 ## Hands-on practice
 

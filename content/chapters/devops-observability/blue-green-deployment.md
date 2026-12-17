@@ -2,7 +2,7 @@
 title: Blue-Green Deployment
 slug: blue-green-deployment
 category: devops-observability
-order: 7
+order: 8
 must: true
 xp: 20
 summary: Run two identical production environments and switch traffic between them, so releases are instant to cut over and instant to roll back.

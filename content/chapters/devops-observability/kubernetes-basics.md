@@ -2,7 +2,7 @@
 title: Kubernetes Basics
 slug: kubernetes-basics
 category: devops-observability
-order: 4
+order: 5
 must: false
 xp: 10
 summary: The core Kubernetes objects (Pod, Deployment, Service, Ingress, ConfigMap, Secret) and the declarative control-loop model that keeps your containers running.
