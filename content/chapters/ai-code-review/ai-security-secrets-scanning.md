@@ -45,6 +45,9 @@ Division of labour: **scanners find, the LLM judges relevance and explains the f
 ## LLM as triage on scanner output
 
 ```python
+from typing import Literal
+from pydantic import BaseModel
+
 class Triage(BaseModel):
     verdict: Literal["true_positive", "false_positive", "needs_human"]
     reason: str

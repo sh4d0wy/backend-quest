@@ -59,7 +59,7 @@ A dependency-free fallback for structured identifiers (regex plus validation):
 import re
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
+CARD = re.compile(r"\b\d(?:[ -]?\d){12,18}\b")
 
 def luhn_ok(number: str) -> bool:
     digits = [int(c) for c in number if c.isdigit()][::-1]

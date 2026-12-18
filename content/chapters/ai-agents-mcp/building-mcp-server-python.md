@@ -22,7 +22,7 @@ exercises: []
 
 ```bash
 uv init notes-mcp && cd notes-mcp
-uv add "mcp[cli]"          # Python 3.11+ per the SDK docs
+uv add "mcp[cli]"          # Python 3.11+; samples tested with mcp 2.3.0 (MCPServer API; v1 used FastMCP)
 ```
 
 ```python

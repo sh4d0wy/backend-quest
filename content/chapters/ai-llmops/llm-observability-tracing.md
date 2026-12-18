@@ -110,7 +110,7 @@ Core ideas of the client span conventions:
 - Metrics such as `gen_ai.client.token.usage` and `gen_ai.client.operation.duration`.
 - **Message content** (prompts, completions) is opt-in because it is sensitive and large; capture it deliberately.
 
-A manual span following the conventions, exporting over OTLP:
+A manual span following the conventions, exporting over OTLP (`pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http`):
 
 ```python
 from opentelemetry import trace

@@ -43,6 +43,7 @@ Run ruff, mypy, ESLint, Semgrep, tests, secret scanners before the LLM. Pass the
 A cheap, recall-oriented first pass produces candidate findings; a second call (often a stronger model, with more context) receives **one finding at a time** and must answer: is this real, given the code? It can use tools (read the caller, grep).
 
 ```python
+import asyncio
 from pydantic import BaseModel
 from typing import Literal
 

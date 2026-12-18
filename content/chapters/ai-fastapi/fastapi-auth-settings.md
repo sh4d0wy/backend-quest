@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     openai_api_key: SecretStr          # APP_OPENAI_API_KEY
     database_url: str
+    jwt_public_key: str                # PEM public key used to verify RS256 tokens
     default_model: str = "fast"
     max_tokens_cap: int = 2048
     debug: bool = False

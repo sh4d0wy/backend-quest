@@ -76,6 +76,7 @@ q = queries / np.linalg.norm(queries, axis=1, keepdims=True)
 exact = np.argsort(-(q @ d.T), axis=1)[:, :10]
 recall = np.mean([len(set(a) & set(b)) / 10 for a, b in zip(labels, exact)])
 print("recall@10 =", round(float(recall), 3))
+# random Gaussian vectors have no cluster structure, so recall here is far lower than on real embeddings; use your own data
 ```
 
 ## IVF (and IVF-PQ)
