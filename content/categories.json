@@ -27,5 +27,16 @@
  {"subject":"dsa","slug":"dsa-greedy","title":"Greedy","order":16,"topicCount":2,"mustCount":1},
  {"subject":"dsa","slug":"dsa-intervals","title":"Intervals","order":17,"topicCount":2,"mustCount":1},
  {"subject":"dsa","slug":"dsa-math-geometry","title":"Math & Geometry","order":18,"topicCount":2,"mustCount":1},
- {"subject":"dsa","slug":"dsa-bit-manipulation","title":"Bit Manipulation","order":19,"topicCount":2,"mustCount":0}
+ {"subject":"dsa","slug":"dsa-bit-manipulation","title":"Bit Manipulation","order":19,"topicCount":2,"mustCount":0},
+ {"subject":"ai-engineering","slug":"ai-python","title":"Python for AI Engineers","order":1,"topicCount":5,"mustCount":4},
+ {"subject":"ai-engineering","slug":"ai-fastapi","title":"FastAPI Services","order":2,"topicCount":8,"mustCount":5},
+ {"subject":"ai-engineering","slug":"llm-fundamentals","title":"LLM Fundamentals","order":3,"topicCount":9,"mustCount":6},
+ {"subject":"ai-engineering","slug":"ai-embeddings-vector-db","title":"Embeddings & Vector Databases","order":4,"topicCount":4,"mustCount":3},
+ {"subject":"ai-engineering","slug":"ai-rag","title":"Retrieval-Augmented Generation (RAG)","order":5,"topicCount":8,"mustCount":4},
+ {"subject":"ai-engineering","slug":"ai-agents-mcp","title":"Agents & MCP","order":6,"topicCount":6,"mustCount":4},
+ {"subject":"ai-engineering","slug":"ai-gateway","title":"AI Gateway & LLM APIs","order":7,"topicCount":5,"mustCount":3},
+ {"subject":"ai-engineering","slug":"ai-evals","title":"Evals","order":8,"topicCount":6,"mustCount":3},
+ {"subject":"ai-engineering","slug":"ai-guardrails","title":"Guardrails & AI Safety","order":9,"topicCount":6,"mustCount":3},
+ {"subject":"ai-engineering","slug":"ai-code-review","title":"AI Code Review","order":10,"topicCount":7,"mustCount":3},
+ {"subject":"ai-engineering","slug":"ai-llmops","title":"LLMOps & Production","order":11,"topicCount":6,"mustCount":2}
 ]

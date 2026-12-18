@@ -381,3 +381,148 @@ Owner: content. Entry-level, interview-ready DSA course following the NeetCode r
 |---|---|-------|------|
 | 01 |  | Bitwise Operators & XOR Tricks | bitwise-operators-and-xor |
 | 02 |  | Bit Counting & Masks | bit-counting-and-masks |
+
+
+# AI Engineering
+
+Owner: content. Python-first AI Engineering course (Python, FastAPI, LLMs, vector DBs, RAG, agents and MCP, gateways, evals, guardrails, AI code review, LLMOps). No judged exercises (the judge is Node-only): each chapter is theory with Python code (TypeScript where noted) and ends with an unjudged `## Hands-on practice` section (D42, D44). ★ MUST = most asked in AI-engineer interviews or most foundational.
+
+| # | Category | Category slug | Topics | ★ MUST |
+|---|----------|---------------|--------|--------|
+| 01 | Python for AI Engineers | ai-python | 5 | 4 |
+| 02 | FastAPI Services | ai-fastapi | 8 | 5 |
+| 03 | LLM Fundamentals | llm-fundamentals | 9 | 6 |
+| 04 | Embeddings & Vector Databases | ai-embeddings-vector-db | 4 | 3 |
+| 05 | Retrieval-Augmented Generation (RAG) | ai-rag | 8 | 4 |
+| 06 | Agents & MCP | ai-agents-mcp | 6 | 4 |
+| 07 | AI Gateway & LLM APIs | ai-gateway | 5 | 3 |
+| 08 | Evals | ai-evals | 6 | 3 |
+| 09 | Guardrails & AI Safety | ai-guardrails | 6 | 3 |
+| 10 | AI Code Review | ai-code-review | 7 | 3 |
+| 11 | LLMOps & Production | ai-llmops | 6 | 2 |
+| | **Total** | | **70** | **40** |
+
+## 01 Python for AI Engineers (`ai-python`, 5 topics, 4 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Python Environments & Packaging (uv, venv) | python-environments-uv |
+| 02 | ★ | Typing, Dataclasses & Pydantic | python-typing-pydantic |
+| 03 | ★ | Async/Await & asyncio | python-asyncio |
+| 04 | ★ | HTTP Clients & Streaming (httpx, SSE) | httpx-streaming-sse |
+| 05 |  | Testing with pytest | python-pytest |
+
+## 02 FastAPI Services (`ai-fastapi`, 8 topics, 5 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | FastAPI Basics & Routing | fastapi-basics-routing |
+| 02 | ★ | Pydantic Models & Validation in FastAPI | fastapi-pydantic-validation |
+| 03 | ★ | Dependency Injection | fastapi-dependency-injection |
+| 04 | ★ | Async Endpoints & Concurrency | fastapi-async-concurrency |
+| 05 | ★ | Streaming Responses (SSE & WebSocket) | fastapi-streaming-sse-websocket |
+| 06 |  | Background Tasks & Workers | fastapi-background-tasks-workers |
+| 07 |  | Auth, Settings & Config | fastapi-auth-settings |
+| 08 |  | Testing & Deploying FastAPI | fastapi-testing-deploying |
+
+## 03 LLM Fundamentals (`llm-fundamentals`, 9 topics, 6 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | How LLMs Work (Transformers, Tokens, Context Window) | how-llms-work |
+| 02 | ★ | Tokenization & Cost | tokenization-cost |
+| 03 | ★ | Sampling Parameters (Temperature, Top-p) | sampling-parameters |
+| 04 |  | Model Families & Choosing a Model | choosing-a-model |
+| 05 | ★ | Prompt Engineering | prompt-engineering |
+| 06 | ★ | Structured Outputs & JSON Schema | structured-outputs |
+| 07 | ★ | Function / Tool Calling | tool-calling |
+| 08 |  | Multimodal Inputs | multimodal-inputs |
+| 09 |  | Prompt Caching & Batching | prompt-caching-batching |
+
+## 04 Embeddings & Vector Databases (`ai-embeddings-vector-db`, 4 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Embeddings & Similarity | embeddings-similarity |
+| 02 | ★ | Vector Search Algorithms (ANN, HNSW, IVF) | ann-hnsw-ivf |
+| 03 |  | Vector DB Comparison (pgvector, Qdrant, Pinecone, Weaviate) | vector-db-comparison |
+| 04 | ★ | Metadata Filtering & Hybrid Search (BM25 + Vectors) | hybrid-search-metadata-filtering |
+
+## 05 Retrieval-Augmented Generation (RAG) (`ai-rag`, 8 topics, 4 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | RAG Architecture | rag-architecture |
+| 02 | ★ | Chunking Strategies | chunking-strategies |
+| 03 | ★ | Retrieval & Reranking | retrieval-reranking |
+| 04 |  | Query Rewriting & HyDE | query-rewriting-hyde |
+| 05 |  | Context Assembly & Citations | context-assembly-citations |
+| 06 |  | Advanced RAG (GraphRAG, Agentic RAG, Multi-hop) | advanced-rag |
+| 07 |  | Ingestion Pipelines & Freshness | rag-ingestion-freshness |
+| 08 | ★ | RAG Failure Modes | rag-failure-modes |
+
+## 06 Agents & MCP (`ai-agents-mcp`, 6 topics, 4 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Agent Loop & Tool Use | agent-loop-tool-use |
+| 02 | ★ | MCP Fundamentals (Servers, Clients, Transports) | mcp-fundamentals |
+| 03 | ★ | Building an MCP Server in Python | building-mcp-server-python |
+| 04 |  | MCP Security & Auth | mcp-security-auth |
+| 05 |  | Planning, Memory & Multi-Agent Orchestration | agent-planning-memory-multi-agent |
+| 06 | ★ | Agent Failure Modes & Cost Control | agent-failure-modes-cost |
+
+## 07 AI Gateway & LLM APIs (`ai-gateway`, 5 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | LLM Gateway Pattern (LiteLLM, Portkey) | llm-gateway-pattern |
+| 02 | ★ | Provider Routing & Fallbacks | provider-routing-fallbacks |
+| 03 | ★ | Rate Limits, Retries & Backoff for LLM APIs | llm-api-rate-limits-retries |
+| 04 |  | Semantic Caching | semantic-caching |
+| 05 |  | Cost Tracking, Budgets, Keys & Multi-Tenancy | llm-cost-keys-tenancy |
+
+## 08 Evals (`ai-evals`, 6 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Eval Fundamentals & Golden Sets | eval-fundamentals-golden-sets |
+| 02 |  | Synthetic Data & Human Review | synthetic-data-human-review |
+| 03 | ★ | LLM-as-Judge | llm-as-judge |
+| 04 | ★ | RAG Evals (Faithfulness, Context Precision/Recall) | rag-evals |
+| 05 |  | Agent & Tool-Use Evals | agent-evals |
+| 06 |  | Offline vs Online Evals & CI Regression Gating | offline-online-evals-ci |
+
+## 09 Guardrails & AI Safety (`ai-guardrails`, 6 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Prompt Injection & Jailbreaks | prompt-injection-jailbreaks |
+| 02 | ★ | Input/Output Guardrails, Validation & Moderation | input-output-guardrails |
+| 03 |  | PII & Data Privacy | pii-data-privacy |
+| 04 | ★ | Hallucination Mitigation | hallucination-mitigation |
+| 05 |  | Tool & Permission Sandboxing for Agents | agent-sandboxing-permissions |
+| 06 |  | Red Teaming | red-teaming |
+
+## 10 AI Code Review (`ai-code-review`, 7 topics, 3 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | How AI Code Review Works (Diff & Repo Context) | how-ai-code-review-works |
+| 02 | ★ | Building an AI PR Reviewer (GitHub Webhooks + LLM) | building-ai-pr-reviewer |
+| 03 |  | Review Prompts, Rules & Severity | review-prompts-rules-severity |
+| 04 | ★ | Reducing False Positives & Noise | reducing-false-positives |
+| 05 |  | Evaluating Review Quality | evaluating-review-quality |
+| 06 |  | Security & Secrets Scanning with AI | ai-security-secrets-scanning |
+| 07 |  | Human-in-the-Loop, Rollout & Limits (Cost, Large Diffs) | review-rollout-limits-cost |
+
+## 11 LLMOps & Production (`ai-llmops`, 6 topics, 2 MUST)
+
+| # | ★ | Topic | Slug |
+|---|---|-------|------|
+| 01 | ★ | Observability & Tracing (Langfuse, OpenTelemetry) | llm-observability-tracing |
+| 02 |  | Latency & Streaming UX | latency-streaming-ux |
+| 03 |  | Caching & Cost Optimisation | llm-cost-optimisation |
+| 04 | ★ | Fine-tuning vs RAG vs Prompting | finetune-vs-rag-vs-prompting |
+| 05 |  | Open-Source Models & Self-Hosting (vLLM, Ollama) | self-hosting-open-models |
+| 06 |  | Deployment, Scaling & Versioning Prompts/Models | llm-deployment-versioning |

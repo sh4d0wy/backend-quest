@@ -47,6 +47,18 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: (backend request) runSubmission now throws when the sandbox never started (daemon unreachable, image missing), detected by a harness `started` line instead of exit code 125; test with a bogus DOCKER_HOST
 
 ## content
+- [x] done: registered subject `ai-engineering` (D44): subjects.json, 11 categories in categories.json, 70 topics/40 MUST in curriculum.md; db:seed OK (3 subjects, 40 categories, 249 chapters), web tests 37/37; no chapters yet
+- [ ] AI Engineering: write all 5 `ai-python` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 8 `ai-fastapi` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 9 `llm-fundamentals` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 4 `ai-embeddings-vector-db` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 8 `ai-rag` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 6 `ai-agents-mcp` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 5 `ai-gateway` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 6 `ai-evals` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 6 `ai-guardrails` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 7 `ai-code-review` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
+- [ ] AI Engineering: write all 6 `ai-llmops` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
 - [x] done: New chapter `logging-monitoring-tools` (Morgan, Prometheus, Grafana; user request), devops-observability order 2, later chapters shifted; compose lab run for real, db:seed 179/179, web tests 37/37
 - [x] done: D41 backend category reorder (user request): categories.json `order` (api-design, auth-security, database-design, backend-architecture, then unchanged) + curriculum.md backend sections moved/renumbered with tables untouched; no other file hard-codes the order
 - [x] done: C1 (plan 0003): subjects.json, `subject` on categories.json + DSA categories, DSA topic tables in curriculum.md, problems.json (all NeetCode 150 + extras), DSA glossary entries (50 DSA topics/33 MUST in 19 categories, 196 problems = 150 NC150 + 46 extras, validated; NC150 list from memory, neetcode.io is a SPA and WebFetch returned nothing)
