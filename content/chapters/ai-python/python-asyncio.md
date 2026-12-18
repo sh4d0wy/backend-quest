@@ -2,7 +2,7 @@
 title: Async/Await & asyncio
 slug: python-asyncio
 category: ai-python
-order: 3
+order: 6
 must: true
 xp: 20
 summary: "Run many I/O-bound LLM and database calls concurrently on one thread with coroutines, tasks, semaphores and timeouts."

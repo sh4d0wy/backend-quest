@@ -2,7 +2,7 @@
 title: Typing, Dataclasses & Pydantic
 slug: python-typing-pydantic
 category: ai-python
-order: 2
+order: 5
 must: true
 xp: 20
 summary: "Use type hints, dataclasses and Pydantic models to describe data shapes and validate untrusted input, including LLM output."

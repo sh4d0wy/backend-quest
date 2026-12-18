@@ -2,7 +2,7 @@
 title: HTTP Clients & Streaming (httpx, SSE)
 slug: httpx-streaming-sse
 category: ai-python
-order: 4
+order: 7
 must: true
 xp: 20
 summary: "Call LLM and tool APIs with httpx, configure timeouts and pooling, and consume Server-Sent Event token streams."

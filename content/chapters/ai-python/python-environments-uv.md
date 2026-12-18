@@ -2,7 +2,7 @@
 title: Python Environments & Packaging (uv, venv)
 slug: python-environments-uv
 category: ai-python
-order: 1
+order: 4
 must: true
 xp: 20
 summary: "Isolate each project's Python and dependencies, and make installs reproducible with pyproject.toml and a lockfile."

@@ -2,7 +2,7 @@
 title: Testing with pytest
 slug: python-pytest
 category: ai-python
-order: 5
+order: 8
 must: false
 xp: 10
 summary: "Write fast, reliable tests with pytest fixtures, parametrization, mocks and async tests, including for non-deterministic LLM code."

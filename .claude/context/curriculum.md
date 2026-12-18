@@ -389,7 +389,7 @@ Owner: content. Python-first AI Engineering course (Python, FastAPI, LLMs, vecto
 
 | # | Category | Category slug | Topics | ★ MUST |
 |---|----------|---------------|--------|--------|
-| 01 | Python for AI Engineers | ai-python | 5 | 4 |
+| 01 | Python for AI Engineers | ai-python | 8 | 7 |
 | 02 | FastAPI Services | ai-fastapi | 8 | 5 |
 | 03 | LLM Fundamentals | llm-fundamentals | 9 | 6 |
 | 04 | Embeddings & Vector Databases | ai-embeddings-vector-db | 4 | 3 |
@@ -400,17 +400,20 @@ Owner: content. Python-first AI Engineering course (Python, FastAPI, LLMs, vecto
 | 09 | Guardrails & AI Safety | ai-guardrails | 6 | 3 |
 | 10 | AI Code Review | ai-code-review | 7 | 3 |
 | 11 | LLMOps & Production | ai-llmops | 6 | 2 |
-| | **Total** | | **70** | **40** |
+| | **Total** | | **73** | **43** |
 
-## 01 Python for AI Engineers (`ai-python`, 5 topics, 4 MUST)
+## 01 Python for AI Engineers (`ai-python`, 8 topics, 7 MUST)
 
 | # | ★ | Topic | Slug |
 |---|---|-------|------|
-| 01 | ★ | Python Environments & Packaging (uv, venv) | python-environments-uv |
-| 02 | ★ | Typing, Dataclasses & Pydantic | python-typing-pydantic |
-| 03 | ★ | Async/Await & asyncio | python-asyncio |
-| 04 | ★ | HTTP Clients & Streaming (httpx, SSE) | httpx-streaming-sse |
-| 05 |  | Testing with pytest | python-pytest |
+| 01 | ★ | Python Basics - Running Code, Variables & Control Flow | python-basics-syntax |
+| 02 | ★ | Python Data Structures - Lists, Tuples, Dicts & Sets | python-data-structures |
+| 03 | ★ | Python Functions, Modules, Files, Classes & Errors | python-functions-modules-errors |
+| 04 | ★ | Python Environments & Packaging (uv, venv) | python-environments-uv |
+| 05 | ★ | Typing, Dataclasses & Pydantic | python-typing-pydantic |
+| 06 | ★ | Async/Await & asyncio | python-asyncio |
+| 07 | ★ | HTTP Clients & Streaming (httpx, SSE) | httpx-streaming-sse |
+| 08 |  | Testing with pytest | python-pytest |
 
 ## 02 FastAPI Services (`ai-fastapi`, 8 topics, 5 MUST)
 
