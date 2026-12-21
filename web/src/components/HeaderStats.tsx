@@ -21,7 +21,7 @@ export function HeaderStats() {
   }
 
   return (
-    <div className="flex items-center gap-2 font-display text-sm font-bold">
+    <div className="flex shrink-0 items-center gap-2 font-display text-sm font-bold">
       <span className="relative flex items-center gap-1 rounded-md border border-gold/30 bg-gold/10 px-2.5 py-1 text-gold" title="Total XP">
         <Bolt />
         {data ? <CountUp value={data.xp} /> : "–"}

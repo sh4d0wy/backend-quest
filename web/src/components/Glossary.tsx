@@ -200,7 +200,7 @@ export function GlossaryIndex() {
         <p className="mt-2 max-w-xl text-ink-400">Every topic on the map in one line. Open a term to see where it sits on your path.</p>
       </header>
 
-      <div className="rise sticky top-[53px] z-10 -mx-1 bg-void/85 px-1 py-2 backdrop-blur-md" style={{ "--i": 1 } as React.CSSProperties}>
+      <div className="rise sticky top-(--header-h) z-10 -mx-1 bg-void/85 px-1 py-2 backdrop-blur-md" style={{ "--i": 1 } as React.CSSProperties}>
         <label htmlFor="glossary-filter" className="sr-only">
           Filter terms
         </label>

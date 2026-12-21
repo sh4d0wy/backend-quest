@@ -13,16 +13,17 @@ export const metadata: Metadata = {
 };
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
+  // --header-h fixes the header's height (two rows, one from lg up); sticky and scroll offsets read it.
   return (
-    <div className="quest-bg flex min-h-full flex-1 flex-col font-sans text-ink-100">
+    <div className="quest-bg flex min-h-full flex-1 flex-col [--header-h:5.5625rem] lg:[--header-h:3.3125rem] font-sans text-ink-100">
       <a
         href="#main"
         className="sr-only z-30 rounded-md bg-signal px-3 py-2 font-semibold text-void focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-20 border-b border-ink-800 bg-void/80 backdrop-blur-md">
-        <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-6">
+      <header className="sticky top-0 z-20 h-(--header-h) border-b border-ink-800 bg-void/80 backdrop-blur-md">
+        <nav aria-label="Main" className="mx-auto grid h-full max-w-6xl grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 px-4 py-2.5 lg:flex lg:gap-x-6">
           <Link href="/dashboard" className="group flex items-center gap-2 font-display text-lg font-bold tracking-wide">
             <span className="grid h-8 w-8 place-items-center rounded-md border border-signal/50 bg-signal/10 text-signal transition-transform group-hover:rotate-6">
               {"{}"}
@@ -32,7 +33,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             </span>
           </Link>
           <NavLinks />
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             <HeaderStats />
             <UserMenu />
           </div>

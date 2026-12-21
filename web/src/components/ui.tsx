@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ApiError } from "./api";
 
 /** SVG progress ring; fills from empty on mount (CSS `.ring-fill`). */
@@ -107,6 +107,36 @@ export function XpChip({ xp, className = "" }: { xp: number; className?: string 
     <span className={`inline-flex items-center gap-0.5 font-display font-bold text-gold ${className}`}>
       <Bolt className="h-3.5 w-3.5" />+{xp} XP
     </span>
+  );
+}
+
+/** Inline confirm for an action that can't be undone (D40). `onYes` handles its own errors. */
+export function ConfirmBox({ yes, onYes, onCancel, children }: { yes: string; onYes: () => Promise<void>; onCancel: () => void; children: React.ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const btn = "rounded-md px-2 py-1 text-sm font-semibold transition-colors";
+  return (
+    <div role="group" aria-labelledby={id} className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-ember/40 bg-ember/5 px-3 py-2 text-sm">
+      <span id={id} className="mr-auto text-ink-200">
+        {children}
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => {
+          setBusy(true);
+          onYes().finally(() => setBusy(false));
+        }}
+        className={`${btn} bg-ember text-void hover:brightness-110 disabled:opacity-60`}
+      >
+        {yes}
+      </button>
+      {/* Focus lands on the safe choice: the trigger button is gone, so focus must move into the confirm. */}
+      <button type="button" autoFocus onClick={onCancel} className={`${btn} text-ink-400 hover:text-ink-100`}>
+        Cancel
+      </button>
+    </div>
   );
 }
 

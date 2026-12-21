@@ -120,6 +120,20 @@ export interface PlanItem {
   locked: boolean; // its chapter is locked (D20)
   done: boolean; // done now
 }
+/** GET /api/weekend: the weekend tests (D48), Backend only. Days are YYYY-MM-DD, D15 zone. */
+export interface Weekend {
+  project: string; // Markdown brief; "" if missing
+  next: { saturday: string; topics: number }; // the first Saturday after today; topics = Backend chapters read so far in its week
+  tests: WeekendTest[]; // open tests, newest first; [] before the first one opens
+}
+export interface WeekendTest {
+  n: number; // 1 = this user's first test
+  saturday: string;
+  done: boolean;
+  xp: number;
+  tasks: { slug: string; title: string; must: boolean; markdown: string }[]; // course order; [] in a week without reading
+  questions: { slug: string; title: string; question: string }[];
+}
 export interface SubmitResponse {
   submissionId: number;
   result: JudgeResult;

@@ -12,16 +12,16 @@ export function UserMenu() {
   }
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex min-w-0 items-center gap-2 text-sm">
       {user && (
-        <span className="hidden max-w-40 truncate text-ink-400 md:inline" title={user.email}>
+        <span className="hidden max-w-40 truncate text-ink-400 md:block" title={user.email}>
           {user.name || user.email}
         </span>
       )}
       <button
         type="button"
         onClick={signOut}
-        className="rounded-md px-2.5 py-1 text-ink-400 transition-colors hover:bg-ink-850 hover:text-ink-100"
+        className="shrink-0 rounded-md px-1.5 py-1 sm:px-2.5 text-ink-400 transition-colors hover:bg-ink-850 hover:text-ink-100"
       >
         Sign out
       </button>

@@ -13,7 +13,7 @@ const SUBJECTS: Record<string, string> = { backend: "Backend + System Design", d
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 // Plan dates are plain YYYY-MM-DD in the server's zone; read and format them as UTC so the browser zone never shifts a day.
-const utc = (d: string) => new Date(`${d}T00:00:00Z`);
+export const utc = (d: string) => new Date(`${d}T00:00:00Z`);
 const fmt = (d: string, o: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) =>
   utc(d).toLocaleDateString("en-US", { timeZone: "UTC", ...o });
 
