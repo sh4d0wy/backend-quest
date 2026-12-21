@@ -9,6 +9,8 @@ export const CONTENT_DIR = join(REPO_ROOT, "content");
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export const chapterFile = (category: string, slug: string) => join(CONTENT_DIR, "chapters", category, `${slug}.md`);
+export const WEEKEND_DIR = join(CONTENT_DIR, "weekend");
+export const weekendFile = (slug: string) => join(WEEKEND_DIR, `${slug}.md`);
 export const exerciseDir = (slug: string) => join(CONTENT_DIR, "exercises", slug);
 
 export async function readIfExists(path: string): Promise<string | null> {
