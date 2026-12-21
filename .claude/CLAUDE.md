@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Bootstrapping: see `.claude/plans/0001-bootstrap-mvp.md` for the active plan.
+The active plan is named at the top of `.claude/context/progress.md`.
 
 ## Commands
 
