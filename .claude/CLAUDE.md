@@ -64,4 +64,5 @@ Rules every agent (and the main session) follows:
 4. **Finish:** move your task to Done with a one-line summary, and append any non-obvious decision to `decisions.md`.
 5. Edit context files with targeted `Edit` calls, never full rewrites, so parallel agents don't overwrite each other.
 6. **Git:** only the `reviewer` agent commits (D47), one commit per task that passed review. No other agent, and not the main session, ever runs `git commit`.
+   **Branches (D51):** every feature gets its own branch, never work on `main`. Before a feature's first task the main session creates it from `main` (`git switch -c feature/<name>`, or `fix/<name>`), and all of that feature's tasks are committed there. All agents share one working tree, so never switch branches while an agent is working or with another task's changes uncommitted. Merging into `main` and pushing happen only when the user asks.
 7. **Reviews:** an agent fixes every open item addressed to it under `## Reviews` in `progress.md` before starting its next task. Only the reviewer adds or ticks items there.
