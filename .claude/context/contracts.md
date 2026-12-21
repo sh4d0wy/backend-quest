@@ -120,7 +120,7 @@ interface Plan {
 }
 interface PlanDay {
   n: number; date: string;                            // 1..90, YYYY-MM-DD
-  done: number; total: number;                        // done = items finished on or before `date` (frozen at the day's end); total = items.length
+  done: number; total: number;                        // done = items finished, whenever (late completions count, D46); total = items.length
   mood: "sad" | "smile" | "starry" | null;            // null for days after today; else done/total < 50% sad, < 100% smile, 100% starry
   items: PlanItem[];                                  // backend items, then dsa items, course order
 }

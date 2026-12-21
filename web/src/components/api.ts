@@ -105,7 +105,7 @@ export interface Plan {
 export interface PlanDay {
   n: number; // 1..90
   date: string; // YYYY-MM-DD
-  done: number; // items finished on or before `date` (frozen at the day's end)
+  done: number; // items finished, whenever
   total: number; // items.length
   mood: "sad" | "smile" | "starry" | null; // null for days after today
   items: PlanItem[]; // backend items, then dsa items, course order

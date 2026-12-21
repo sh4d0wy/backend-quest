@@ -30,8 +30,8 @@ export function buildPlan(startDay: string, today: string, subjects: Unit[][]) {
     startDay, endDay: addDays(startDay, PLAN_DAYS - 1), today,
     dayNumber: dayNumber(today) - dayNumber(startDay) + 1,
     days: days.map(({ n, date, items }) => {
-      // Frozen: only items done by the end of this date count (YYYY-MM-DD compares as a string).
-      const done = items.filter((it) => it.doneDay !== null && it.doneDay <= date).length;
+      // Late completions count: finishing a past day's items later upgrades its face.
+      const done = items.filter((it) => it.doneDay !== null).length;
       return {
         n, date, done, total: items.length,
         mood: date > today ? null : dayMood(done, items.length),

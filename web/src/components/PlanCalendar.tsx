@@ -91,7 +91,6 @@ function ItemRow({ item }: { item: PlanItem }) {
 
 function DayChecklist({ day, plan }: { day: PlanDay; plan: Plan }) {
   const doneNow = day.items.filter((i) => i.done).length;
-  const past = day.date < plan.today;
   const groups = [...new Set(day.items.map((i) => i.subject))];
   return (
     <div className="space-y-4">
@@ -103,7 +102,6 @@ function DayChecklist({ day, plan }: { day: PlanDay; plan: Plan }) {
         <span className="font-display font-bold text-signal">
           {doneNow}/{day.total} done
         </span>
-        {past && day.done !== doneNow && <span className="text-sm text-ink-400">({day.done} by that day&apos;s end)</span>}
       </div>
       {groups.map((s) => (
         <section key={s} aria-label={SUBJECTS[s] ?? s}>

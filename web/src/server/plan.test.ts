@@ -37,7 +37,7 @@ test("90 days, endDay = start + 89, dayNumber, units of a subject stay together"
   assert.equal(p.days.reduce((s, d) => s + d.total, 0), 256);
 });
 
-test("frozen counting, future days have no mood, subjects in order", () => {
+test("late completions count, future days have no mood, subjects in order", () => {
   // 90 units per subject = one unit per day each; day 1 = 12-01, today = day 2.
   const backend = Array.from({ length: 90 }, (_, i) => [item(`b${i}`)]);
   const dsa = Array.from({ length: 90 }, (_, i) => [{ ...item(`d${i}`), subject: "dsa" }]);
@@ -48,7 +48,7 @@ test("frozen counting, future days have no mood, subjects in order", () => {
   const p = buildPlan("2026-12-01", "2026-12-02", [backend, dsa]);
   const [d1, d2, d3] = p.days;
   assert.deepEqual(d1.items.map((i) => [i.slug, i.done]), [["b0", true], ["d0", true]]); // late item still shows done
-  assert.deepEqual([d1.done, d1.total, d1.mood], [1, 2, "smile"]); // ...but not in day 1's frozen count
+  assert.deepEqual([d1.done, d1.total, d1.mood], [2, 2, "starry"]); // ...and counts toward day 1's face
   assert.deepEqual([d2.done, d2.mood], [1, "smile"]);
   assert.deepEqual([d3.done, d3.mood, p.days[89].mood], [1, null, null]);
 });
