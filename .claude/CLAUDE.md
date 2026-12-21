@@ -48,14 +48,14 @@ All project docs, agents and cross-agent memory live in `.claude/`:
 
 | Path | Purpose |
 |------|---------|
-| `.claude/agents/` | Subagent definitions, one per area: `backend`, `frontend`, `judge`, `content` |
+| `.claude/agents/` | Subagent definitions, one per area: `backend`, `frontend`, `judge`, `content`, plus `reviewer` (checks every task, the only committer) |
 | `.claude/plans/` | All plans (Claude Code's `plansDirectory` points here via `.claude/settings.json`); numbered `NNNN-name.md` |
-| `.claude/context/progress.md` | Task board: open / in progress / done, one section per agent, plus requests between agents |
+| `.claude/context/progress.md` | Task board: open / in progress / done, one section per agent, plus requests between agents and the reviewer's feedback (`## Reviews`) |
 | `.claude/context/decisions.md` | Append-only log of decisions (stack choices, layout, conventions) |
 | `.claude/context/contracts.md` | The interfaces between agents: REST endpoints, DB schema summary, exercise/test-case format |
 | `.claude/context/curriculum.md` | Topic list transcribed from `topics_to_cover/` (owned by `content`) |
 
-The main session acts as coordinator: break work into tasks, add them to `progress.md`, and delegate each to the owning subagent (run independent ones in parallel). Don't do area work in the main session when a subagent owns it.
+The main session acts as coordinator: break work into tasks, add them to `progress.md`, and delegate each to the owning subagent (run independent ones in parallel). Don't do area work in the main session when a subagent owns it. After each finished task (the main session's own included), run `reviewer` on it, one reviewer at a time; if it reports problems, resume the owning agent with them, then run `reviewer` again until it commits.
 
 Rules every agent (and the main session) follows:
 1. **Start:** read `progress.md`, `decisions.md` and `contracts.md` before doing anything.
@@ -63,4 +63,5 @@ Rules every agent (and the main session) follows:
 3. **Contracts first:** changing an endpoint, table, or exercise format means updating `contracts.md` in the same task. `contracts.md` is the source of truth; code that disagrees with it is a bug.
 4. **Finish:** move your task to Done with a one-line summary, and append any non-obvious decision to `decisions.md`.
 5. Edit context files with targeted `Edit` calls, never full rewrites, so parallel agents don't overwrite each other.
-6. **Git:** only the main session commits (D6), one commit per finished agent task, message = the agent's done-summary. Subagents never run `git commit`.
+6. **Git:** only the `reviewer` agent commits (D47), one commit per task that passed review. No other agent, and not the main session, ever runs `git commit`.
+7. **Reviews:** an agent fixes every open item addressed to it under `## Reviews` in `progress.md` before starting its next task. Only the reviewer adds or ticks items there.

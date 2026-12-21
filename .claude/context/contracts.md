@@ -21,6 +21,8 @@ Next.js route handlers under `web/src/app/api/**`, same origin, JSON in and out.
 | GET | `/api/leetcode` | none | `LeetCodeAccount` |
 | PUT | `/api/leetcode` | `{ "username": string \| null }` (`^[A-Za-z0-9_-]{1,40}$`; `null` unlinks) | `LeetCodeAccount` after saving; when a username is set it then syncs (a sync failure is recorded in `lastError`, the PUT still returns 200) |
 | POST | `/api/leetcode/sync` | none | `{ "matched": string[], "xpAwarded": number, "syncedAt": string }`; `matched` = problem slugs newly marked done; 400 `bad_request` if no username is linked; within 60 s of the last successful sync it returns `matched: []` without calling LeetCode; 502 `leetcode_unavailable` |
+| GET | `/api/weekend` | none | `Weekend` |
+| POST | `/api/weekend/<saturday>/done` | none | `{ "xpAwarded": number }` (100, or 0 when already done); idempotent, can't be undone; 404 if `<saturday>` (`YYYY-MM-DD`) isn't one of this user's open tests |
 | GET | `/api/plan` | none | `{ plan: Plan \| null }` (`null` before the plan is started) |
 | PUT | `/api/plan` | none | `{ plan: Plan }`; starts the 90-day plan, or restarts it, with day 1 = today (D15 zone); progress is kept |
 
@@ -133,6 +135,19 @@ interface PlanItem {
   done: boolean;                                      // done now: read / solved (AC) / marked done
 }
 
+// GET /api/weekend: the weekend tests (D48), Backend subject only. Computed per request; only "done" is stored.
+interface Weekend {
+  project: string;                                    // Markdown of content/weekend-project.md ("" if the file is missing)
+  next: { saturday: string; topics: number };         // the first Saturday after today; topics = Backend chapters read so far in its week
+  tests: WeekendTest[];                               // open tests (saturday <= today), newest first; [] before the first one opens
+}
+interface WeekendTest {
+  n: number; saturday: string;                        // 1 = this user's first test
+  done: boolean; xp: number;                          // xp = 100
+  tasks: { slug: string; title: string; must: boolean; markdown: string }[];  // topics read that week, course order; [] in a week without reading
+  questions: { slug: string; title: string; question: string }[];  // up to 5, from every topic covered up to that Saturday
+}
+
 // GET /api/stats
 interface Stats {
   xp: number;                                  // total XP, all subjects
@@ -153,12 +168,13 @@ interface Stats {
 - **XP**: chapter read = the chapter's frontmatter `xp`; first AC of an exercise = its `problem.md` `xp`; first time a LeetCode problem is marked done (by hand or by sync) = its `xp`. Each awarded once (D9): unmarking keeps the XP, re-marking awards 0.
 - **LeetCode sync** (D29): fetches the linked user's recent accepted submissions (LeetCode's public GraphQL `recentAcSubmissionList`, at most ~20, no credentials) and marks every one whose `titleSlug` is a known problem as done, ignoring chapter locks. A problem unmarked by hand is marked again if it is still in that recent list.
 - **90-day plan** (D32): per subject the units in course order are, for Backend, every chapter (written or not; its exercises are listed on the chapter's day) and, for DSA, each chapter followed by its problems (problem `position` order). Unit `i` (0-based) of `n` goes to day `floor(i * 90 / n) + 1`. An item's done time is `chapter_progress.read_at`, the first AC `submissions.created_at`, or `problem_progress.done_at`; it counts toward day D when `dayOf(doneAt) <= D`.
-- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise, first mark of a problem). For a problem marked by sync, the day is the LeetCode submission's day, not the sync's. `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
+- **Weekend tests** (D48): a chapter read on day D (D15 zone) belongs to the test of the first Saturday on or after D. Tests are numbered from the first Saturday with a read Backend chapter and there is one for every Saturday since, read chapters or not. A test opens on its Saturday (and can still grow until that day ends). Questions for test `n`: let `pool` be the topics read up to that Saturday that have a weekend file, ordered by `read_at` then course order; take `min(5, pool.length)` consecutive topics from index `5 * (n - 1) % pool.length`, wrapping around. Topics without a weekend file are left out of `tasks` and `pool` (so adding a missing file can change the questions of past tests), but `next.topics` counts them. XP: 100 per test, once, reason `weekend_done`.
+- **Streak**: a day counts when XP is earned on it (first read of a chapter, first AC of an exercise, first mark of a problem, first mark of a weekend test). For a problem marked by sync, the day is the LeetCode submission's day, not the sync's. `current` = run of consecutive days ending today, or ending yesterday if nothing yet today (it is still alive until the day ends); otherwise 0. Day boundary: D15.
 
 ## Database schema summary (owner: backend)
 Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migrations in `web/drizzle/`. Multi-user (D35; migration 0005 deleted the earlier single-user progress). Postgres columns are snake_case, TS fields camelCase. All timestamps are `timestamptz`. Progress FKs to content tables are ON DELETE NO ACTION, so a re-seed can't silently delete progress. Every progress table has `user_id` text NOT NULL -> `user.id` ON DELETE CASCADE (D35): deleting a user deletes their history.
 
-**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/subjects.json`, `content/categories.json`, `content/problems.json` (fails unless exactly 150 entries have `neetcode150: true`), the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
+**Seed** (`pnpm -F web db:seed`, re-runnable): upserts by slug from `content/subjects.json`, `content/categories.json`, `content/problems.json` (fails unless exactly 150 entries have `neetcode150: true`), the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (\`category-slug\`, ...)`), chapter frontmatter, `content/glossary.json` and exercise `problem.md` + `tests.json` (validated with the judge's `loadExercise`). `content/weekend/*.md` is only validated, not stored: the API reads those files directly. It fails without writing anything if a file is invalid or curriculum counts disagree with `categories.json`. Stale rows are deleted only when nothing references them (D16).
 
 | Table | Key columns | Notes |
 |-------|-------------|-------|
@@ -174,7 +190,7 @@ Tables, key columns, and relations only; details in `web/src/db/schema.ts`, migr
 | `study_plan` | `user_id` PK, `start_day` date | The user's 90-day plan day 1 (D32); no row = not started. |
 | `activity_days` | PK (`user_id`, `day` date), `created_at` | One row per calendar day with activity; streak = run of consecutive days. A day is recorded when XP is earned; day boundary/timezone: D15. |
 | `solution_reveals` | (`user_id` -> user cascade, `exercise_id` -> exercises) PK, `revealed_at` | One row per exercise whose solution the user revealed (D38). |
-| `xp_events` | `id` serial PK, `user_id`, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `created_at` | Total XP = sum(amount) per user. UNIQUE NULLS NOT DISTINCT (user_id, reason, chapter_id, exercise_id, problem_id): each award happens at most once per user. |
+| `xp_events` | `id` serial PK, `user_id`, `amount`, `reason` (`chapter_read`, `exercise_solved`, `problem_done`, `weekend_done`), `chapter_id` -> chapters (nullable), `exercise_id` -> exercises (nullable), `problem_id` -> problems (nullable), `weekend` date (nullable, the test's Saturday; this row is also the test's "done" record), `created_at` | Total XP = sum(amount) per user. UNIQUE NULLS NOT DISTINCT (user_id, reason, chapter_id, exercise_id, problem_id, weekend): each award happens at most once per user. |
 | `user` | `id` text PK, `name`, `email` unique, `email_verified`, `image`, `created_at`, `updated_at` | Better Auth. |
 | `session` | `id` text PK, `token` unique, `user_id` -> user (cascade, indexed), `expires_at`, `ip_address`, `user_agent`, timestamps | Better Auth. |
 | `account` | `id` text PK, `user_id` -> user (cascade, indexed), `account_id`, `provider_id` (`credential` = email+password, `google`, `github`), `password` (hash), OAuth tokens, `scope`, timestamps | Better Auth. |
@@ -266,6 +282,8 @@ content/
   problems.json                                # DSA LeetCode problems, see below
   glossary.json                                # one-line definition per topic slug, see below
   chapters/<category-slug>/<topic-slug>.md     # one file per chapter
+  weekend-project.md                           # weekend tests: the project brief, see below
+  weekend/<topic-slug>.md                      # weekend tests: one task + question per Backend topic, see below
   assets/<topic-slug>/<file>.(svg|png|webp)    # images, only when Mermaid can't express it
   exercises/...                                # layout defined by judge in "Exercise & test-case format"
 ```
@@ -347,3 +365,9 @@ exercises: []   # e.g. [idempotency-key-store] once that exercise exists
 | `xp` | integer | XP for the first AC: easy 30, medium 50, hard 80 |
 
 `content/exercises/<slug>/solution.js` is the reference solution content uses to verify `tests.json`. It is sent to a learner only after they choose to reveal it (`POST /api/exercises/<slug>/solution`, D38), which forfeits that exercise's XP and blocks further submissions.
+
+**Weekend tests** (D48): one project, a ticket booking platform, that grows by one feature per Backend topic. The learner builds it on their own machine (Node.js 24).
+- `content/weekend-project.md`: the brief shown above every test. Plain Markdown, no frontmatter, starts at `##`: goal, stack, setup, ground rules (earlier features keep working; MUST topics are required, the others are stretch goals).
+- `content/weekend/<topic-slug>.md`: filename = a Backend curriculum slug. Frontmatter has one field, `question` (string, plain text, at most 400 characters): a system design question about the platform that needs this topic. The body is the task in the chapter Markdown dialect, without H1/H2 (the page prints the topic title): what to build and why, then a last heading `### Done when` with a GFM task list of 2 to 5 checks the learner can run themselves.
+- A task takes about 30 to 60 minutes and never needs a topic that comes later in the course order (categories.json `order`, then topic number). It may rely on any earlier task. Never include the solution. Storage is in memory behind a repository interface until `data-modeling-schema-design` moves it to Postgres.
+- The seed fails on a filename that is not a Backend topic, a missing or over-long `question`, or an empty body, and warns about Backend topics without a file.

@@ -1,6 +1,6 @@
 # Progress
 
-Active plan: `.claude/plans/0005-accounts.md` (earlier: 0001–0004).
+Active plan: `.claude/plans/0006-weekend-tests.md` (earlier: 0001–0005).
 Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] in progress`, `- [x] done: one-line summary`.
 
 ## Requests
@@ -8,7 +8,11 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [backend -> content] FYI: `db:seed` parses the topic tables in `.claude/context/curriculum.md` (rows `| # | ★ | Topic | ... | slug |` under `## NN Title (`category-slug`, ...)`) to list unwritten topics, and fails loudly if per-category counts disagree with `categories.json`. Keep that table shape (documented under "Database schema summary" in contracts.md).
 - [frontend -> backend] FYI: for the UI redesign (D23) frontend edited `web/src/app/globals.css` (palette tokens, fonts, focus ring, reduced-motion rule) and `web/src/app/layout.tsx` (fonts now come from `@/components/fonts`), with coordinator approval. No dependency added.
 
+## Reviews
+<!-- Only the reviewer edits this section: `- [ ] [reviewer -> agent] task: file:line, problem, required fix`; ticked when a re-review confirms the fix. -->
+
 ## coordinator
+- [x] done: Plan 0006 step 1: `reviewer` agent (Opus, high effort, only committer; D47), weekend tests contract + D48
 - [x] done: Phase 0: git init, plansDirectory, Next.js layout decisions (D4–D7), pnpm workspace + docker-compose skeleton
 - [x] done: Phase 3 E2E in Chrome (2026-12-07): dashboard, curriculum, idempotency chapter (3 Mermaid diagrams), mark read +20 XP, starter WA 1/20, reference AC 20/20 +50 XP, streak 1, no console errors. Learner tables reset afterwards.
 - [x] done: Public open-source self-host release (plan 0002, D24): Dockerfile + compose web/sandbox-image services (localhost-only ports, Docker socket, content mount), MIT/CC BY 4.0 licenses, GitHub Actions CI, README quick start + security section
@@ -19,6 +23,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Plan 0004 E2E in Chrome (2026-12-09): plan started 2 days back with backdated rows shows 🤩 day 1 (6/6), 🙂 day 2 frozen at 3/5 while its checklist shows 4/5 "(3 by that day's end)", live 😞 today (1/5), future days blank; Dec 2026–Mar 2027 grids; no console errors; learner tables reset
 
 ## backend
+- [x] done: B5 (plan 0006, D48): weekend tests: migration `0007_weekend_tests` (additive: `xp_events.weekend` + widened UNIQUE `xp_events_once_unique`), pure `server/weekend.ts` (`saturdayOf`, `openSaturdays`, `buildWeekend`, `parseWeekendFile` shared by seed and API) + 8 node:tests, `GET /api/weekend`, `POST /api/weekend/<saturday>/done` (404 unless an open test, 100 XP once), seed validates `content/weekend/*.md` and warns on missing topics; verified with two curl users (isolated, 100 then 0, 5 concurrent = one award, 404/401), test users deleted
 - [x] done: B4 (D38): migration `0006_solution_reveals` (additive; seed keeps stale exercises that have reveals), `POST /api/exercises/<slug>/solution` (404, 403 locked, idempotent), `solution` + `xp: 0` when revealed and unsolved in exercise and chapter detail, 403 `solution_revealed` before the submission insert; contracts submissions row lists the new 403; verified with two curl users (reveal, xp 0, 403 with no row stored, other user unaffected, solved-then-revealed keeps 50 XP and solved), test users deleted
 - [x] done: B3 (plan 0005): better-auth 1.7 (`server/auth.ts`, email+password, Google/GitHub only when env set, `/api/auth/[...all]`), auth tables + `user_id` cascade on all 7 progress tables (migration `0005_accounts` truncates old progress), `route()` 401 `unauthorized` + userId threaded through queries/xp/leetcode/every route, env + compose, contracts + D35/D36; verified two curl users isolated (stats, chapters, plan, lastCode), test users deleted
 - [x] done: B2 (plan 0004): migration `0004_study_plan` (single-row `study_plan`), pure `server/plan.ts` (`unitDay`, `dayMood`, `buildPlan`, UTC day-number date math) + 4 node:tests, `GET`/`PUT /api/plan` per contracts.md in 4 queries (plan row, `courseChapters()` now with `readAt`, exercises with min AC time, `problemsOf()` now with `doneAt`); verified 90 days / 377 items (128 + 3 + 50 + 196) and frozen counts on backdated rows, learner tables left empty
@@ -31,6 +36,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: Sequential chapter unlocking (D20): whole-course frontier (unwritten topics block), computed `locked` on GET /api/chapters, 403 `locked` on chapter detail/read and exercise detail/submit (checked before the submission is stored or judged), `next` (frontier, with `available`) on GET /api/stats; pure `unlockedChapterIds` + node:test
 
 ## frontend
+- [ ] F5 (plan 0006, after B5): `/weekend` page + nav link
 - [x] done: F4 (D38): exercise page "Show solution" with inline Yes/Cancel confirm (forfeit-XP wording, kept-XP wording when solved, focus moves to Cancel), reveal revalidates exercise/stats/chapters/chapter/plan, read-only Monaco solution under the learner editor, Submit disabled + aria-live "Submissions are closed" note, "+0 XP" with "Solution viewed" marker, `solution` on `ExerciseDetail`; verified in Chrome on :3100 (chapter exercise xp 0, submit 403 `solution_revealed`, no console errors), test user deleted
 - [x] done: F3 (plan 0005): `src/proxy.ts` cookie redirect to `/login` (and `/login` → `/dashboard` when signed in), `components/auth-client.ts`, `/login` quest-styled Sign in / Sign up form (role="alert" errors, Google/GitHub buttons only when env set, read per request), header `UserMenu` (name + Sign out), 401 → `/login` in the shared `request()`; full-load navigation (D37); verified curl redirects + Chrome sign up / wrong password / sign out, test users deleted
 - [x] done: F2 (plan 0004): `PlanCalendar` at the top of the dashboard (Start 90-day plan panel, "Day N of 90" header, Mon-first month grids with today/selected states and mood faces animated in quest.css, per-day checklist grouped by subject with LeetCode links in a new tab, lock / coming soon, inline Restart confirm), `Plan` types in api.ts, `/api/plan` revalidated by `refreshProgress`, mark-read and submit; `monthGrid` node:test
@@ -47,6 +53,8 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] done: (backend request) runSubmission now throws when the sandbox never started (daemon unreachable, image missing), detected by a harness `started` line instead of exit code 125; test with a bogus DOCKER_HOST
 
 ## content
+- [~] C3 (plan 0006): `content/weekend-project.md` + `content/weekend/<topic-slug>.md` for all 129 Backend topics, course order, one category per batch
+  - [x] done: batch 1: `content/weekend-project.md` (ticket booking platform brief) + 14 `api-design` tasks in `content/weekend/`, files checked (frontmatter, question <= 400, no H1/H2, last heading, chapter links)
 - [x] done: registered subject `ai-engineering` (D44): subjects.json, 11 categories in categories.json, 70 topics/40 MUST in curriculum.md; db:seed OK (3 subjects, 40 categories, 249 chapters), web tests 37/37; no chapters yet
 - [x] done (5 chapters + glossary, front matter checked; seed blocked by another agent's invalid YAML in ai-rag/advanced-rag.md): AI Engineering: write all 5 `ai-python` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
 - [x] done (8 chapters + glossary, front matter checked; seed blocked by another agent's invalid YAML in ai-rag/advanced-rag.md): AI Engineering: write all 8 `ai-fastapi` chapters (curriculum.md `# AI Engineering`), `exercises: []`, Python samples, end with `## Hands-on practice` (D42/D44), add glossary.json entries
