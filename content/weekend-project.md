@@ -64,7 +64,7 @@ test/
 ```
 
 The server listens on `PORT` (default `3000`). All examples use `http://localhost:3000`. 
-Storage is in memory, so a separate script cannot fill a running server. `app.js` runs the seed every time it starts, and the data is lost when it stops. The seed creates at least 2 venues, 3 events and 5 shows with all their seats. Some tasks give the seed an option. Pass options as environment variables, for example `SEED_EVENTS=120 node src/app.js`. Tasks refer to "a show" and "an event" from this seed data.
+Storage is in memory, so a separate script cannot fill a running server. `app.js` runs the seed every time it starts, and the data is lost when it stops. The seed creates at least 2 venues, 3 events and 5 shows with all their seats. Every event has at least one show, and every venue has at least 4 rows of 5 seats, so the seats `A1` to `D5` exist in every show. Events and shows you create yourself are not covered by this, so look for a seeded event when a check needs a show. Some tasks give the seed an option. Pass options as environment variables, for example `SEED_EVENTS=120 node src/app.js`. Tasks refer to "a show" and "an event" from this seed data.
 
 ### The repository rule
 
@@ -78,7 +78,7 @@ All data access goes through repository objects. This rule is what lets you swap
 
 ### Base paths
 
-The first versions have no prefix. After the API versioning task, the REST resources below move under `/v1`. Some paths stay outside `/v1`: `/v2/bookings`, `/webhooks/...`, `/ws/...`, `/internal/...` and `/openapi.yaml`.
+The first versions have no prefix. After the API versioning task, the REST resources below move under `/v1`. Some paths stay outside `/v1`: `/v2/bookings`, `/auth/...`, `/webhooks/...`, `/ws/...`, `/internal/...` and `/openapi.yaml`.
 
 | Path | What it is |
 |------|------------|
@@ -87,6 +87,7 @@ The first versions have no prefix. After the API versioning task, the REST resou
 | `/shows` | shows, and `/shows/{id}/seats` for the seat map |
 | `/bookings` | bookings |
 | `/webhooks/...` | calls from partners to us |
+| `/auth/...` | login, tokens, sign in with a provider (from the authentication task) |
 | `/ws/...`, `/internal/...`, `/openapi.yaml` | live connections, operator tools, the API contract |
 
 ### Ground rules

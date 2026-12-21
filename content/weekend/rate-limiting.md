@@ -22,7 +22,7 @@ Store the buckets behind a small `async` interface (`take(key)`), like the repos
 
 ### Done when
 
-- [ ] With the default limits, 30 quick `GET /events` calls in a loop with the same `X-Client-Id` return `200` for the first 20, and `429` for the last one.
+- [ ] Start the server with the refill set to 1 token a second and the bucket at 20 (so the loop cannot refill much). 30 `GET /events` calls in a loop with the same `X-Client-Id` return `200` for the first 20, and `429` for the last one, as long as the loop takes less than 10 seconds.
 - [ ] The `429` has a `Retry-After`, and waiting that long makes the next call pass.
 - [ ] A second `X-Client-Id` is not limited while the first one is.
 - [ ] 8 quick `POST /bookings` calls from one client: the first 5 are not `429` and the 8th is, even though the global limit is not reached.
