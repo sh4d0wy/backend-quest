@@ -78,7 +78,7 @@ All data access goes through repository objects. This rule is what lets you swap
 
 ### Base paths
 
-The first versions have no prefix. After the API versioning task, the REST resources below move under `/v1`. Some paths stay outside `/v1`: `/v2/bookings`, `/auth/...`, `/webhooks/...`, `/ws/...`, `/internal/...` and `/openapi.yaml`.
+The first versions have no prefix. After the API versioning task, the REST resources below move under `/v1`. Some paths stay outside `/v1`: `/v2/bookings`, `/auth/...`, `/webhooks/...`, `/ws/...` (including `/ws/chat/{bookingId}`), `/internal/...`, `/openapi.yaml`, `/mobile/...` (the mobile backend), `/metrics`, `/healthz`, `/readyz` and the short links `/e/{code}`.
 
 | Path | What it is |
 |------|------------|
@@ -89,6 +89,10 @@ The first versions have no prefix. After the API versioning task, the REST resou
 | `/webhooks/...` | calls from partners to us |
 | `/auth/...` | login, tokens, sign in with a provider (from the authentication task) |
 | `/ws/...`, `/internal/...`, `/openapi.yaml` | live connections, operator tools, the API contract |
+| `/mobile/...` | answers shaped for the mobile app, from a separate backend for frontend (later tasks) |
+| `/metrics`, `/healthz`, `/readyz` | metrics for a scraper (closed at the gateway) and health checks for the platform (public, no login, nothing sensitive in them) (later tasks) |
+| `/e/{code}` | a short link that redirects to an event (later tasks) |
+| `/ws/chat/{bookingId}` | a live chat per booking (later tasks) |
 
 ### Ground rules
 
