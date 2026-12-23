@@ -42,7 +42,7 @@ export DK="k1:$(node -p 'crypto.randomBytes(32).toString("base64")')"
   sleep 2
   setup
   acurl -s -o /dev/null -w '%{http_code}\n' localhost:3000/v1/bookings
-  xcurl -s localhost:3000/internal/config
+  xcurl -s localhost:3000/internal/config; echo
   xcurl -s localhost:3000/internal/config | grep -c -F -e "$(cat jwt.secret)" -e "$WS"
   acurl -s -o /dev/null -w '%{http_code}\n' localhost:3000/internal/config
   kill $SRV

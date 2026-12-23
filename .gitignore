@@ -9,3 +9,5 @@ coverage/
 .DS_Store
 .claude/settings.local.json
 topics_to_cover/
+# Throwaway reference build of the weekend project, used to test content/weekend tasks (plan 0006); local only
+.weekend-ref/

@@ -63,7 +63,7 @@ Run the checks of this task in order, on one freshly started server, after `setu
   BOB=$(login bob)
   curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $BOB" localhost:3000/v1/bookings/$BOOKING
   curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H "Authorization: Bearer $BOB" localhost:3000/v1/bookings/$BOOKING
-  curl -s -H "Authorization: Bearer $BOB" localhost:3000/v1/bookings
+  curl -s -H "Authorization: Bearer $BOB" localhost:3000/v1/bookings; echo
   curl -s localhost:3000/v1/shows/$SHOW/seats
   ```
 - [ ] Bob sending `"userId":"alice"` in a booking body gets `422` (first line). The same `Idempotency-Key` from alice and from bob creates two different bookings (two different ids). Expected: `422`, then two different ids:

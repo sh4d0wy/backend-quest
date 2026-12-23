@@ -42,7 +42,7 @@ Run the checks in order on one freshly started server, after `setup`: later chec
 - [ ] The list shows `lastUsedAt` for the key you used, and contains neither a key nor a hash (the two counts are `0`). A unit test asserts that no repository holds the full key. Expected: the list, then `0`, `0`:
 
   ```bash
-  xcurl -s localhost:3000/internal/api-keys
+  xcurl -s localhost:3000/internal/api-keys; echo
   xcurl -s localhost:3000/internal/api-keys | grep -c -F "$KEY"
   xcurl -s localhost:3000/internal/api-keys | grep -ci hash
   ```

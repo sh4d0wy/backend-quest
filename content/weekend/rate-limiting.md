@@ -11,7 +11,7 @@ A middleware with a token bucket for each client.
 - The client key is the `X-Client-Id` header. If it is missing, use the remote IP address.
 - Default limit for all endpoints: bucket of 20, refilling 10 tokens a second.
 - A tighter limit for `POST /bookings`: bucket of 5, refilling 1 token a second.
-- All four numbers are settings (environment variables). Raise them when you run your other tests and checks, or they will hit `429`.
+- All four numbers are settings (environment variables): `RATE_BURST` (20), `RATE_REFILL` (10), `BOOKING_BURST` (5) and `BOOKING_REFILL` (1). Raise them when you run your other tests and checks (`RATE_BURST=1000 RATE_REFILL=1000 BOOKING_BURST=1000 BOOKING_REFILL=1000`), or they will hit `429`.
 - From now on the idempotency key is also scoped by the client key.
 - A rejected request returns `429` with a `Retry-After` header. Every response has `RateLimit-Limit` and `RateLimit-Remaining`.
 - Two clients have separate buckets.
