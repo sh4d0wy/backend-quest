@@ -64,7 +64,7 @@ Start the app with `RESET_DB=1 node src/app.js` and run `setup`. In another term
 
   ```bash
   for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' -H "X-Forwarded-For: 10.0.0.$i" localhost:3000/v1/venues; done; echo
-  # after the second restart (TRUST_PROXY=1):
+  : 'after the second restart (TRUST_PROXY=1):'
   for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' -H "X-Forwarded-For: 10.0.0.$i" localhost:3000/v1/venues; done; echo
   for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' -H "X-Forwarded-For: 10.0.1.$i" localhost:8080/v1/venues; done; echo
   ```

@@ -54,7 +54,7 @@ waitups() { for i in $(seq 50); do [ "$(ups)" = "$1" ] && break; sleep 0.2; done
 
   ```bash
   curl -s -H 'X-Forwarded-For: 1.2.3.4' localhost:8090/ | node -pe "const x=JSON.parse(require('fs').readFileSync(0,'utf8')).xff; Boolean(x) && x.indexOf('1.2.3.4') < 0"
-  # now stop the echo backend, then:
+  : 'now stop the echo backend, then:'
   waitups 0
   curl -s -o /dev/null -w '%{http_code}\n' localhost:8090/v1/venues
   ```

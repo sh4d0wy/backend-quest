@@ -40,7 +40,7 @@ kill3001() { command -v lsof >/dev/null || { echo "install lsof first"; return 1
   BEFORE=$(acurl -s localhost:3000/v1/bookings | grep -o '"id":"[^"]*"' | sort)
   L=$(sql "SELECT pg_current_wal_lsn()"); for i in $(seq 50); do [ "$(fsql "SELECT pg_last_wal_replay_lsn() >= '$L'::pg_lsn")" = t ] && break; sleep 0.2; done
   [ -n "$BEFORE" ] && echo true
-  # now stop the app, then:
+  : 'now stop the app, then:'
   docker stop ticketing-pg
   bash scripts/failover.sh >/dev/null 2>&1; echo $?
   fsql "SELECT pg_is_in_recovery()"

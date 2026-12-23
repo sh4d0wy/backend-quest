@@ -62,7 +62,7 @@ rj() { node --input-type=module -e "const { createRing } = await import('./src/r
   ```bash
   BEFORE=$(pins)
   [ "$(echo "$BEFORE" | grep -c '^app-3002$')" -gt 0 ] && echo true
-  # now stop the instance on 3002, then:
+  : 'now stop the instance on 3002, then:'
   waitups 2
   AFTER=$(pins)
   mkdir -p out; echo "$BEFORE" > out/before.txt; echo "$AFTER" > out/after.txt

@@ -50,7 +50,7 @@ types() { xcurl -s localhost:3000/internal/events | node -pe "JSON.parse(require
   acurl -s -o /dev/null -X DELETE localhost:3000/v1/bookings/$B2
   ocurl -s -o /dev/null -X POST localhost:3000/v1/shows -H 'content-type: application/json' -d "{\"eventId\":\"$EVENT\",\"venueId\":\"$VENUE\",\"startsAt\":\"2026-12-30T10:00:00.000Z\",\"priceCents\":10000}"
   types
-  xcurl -s localhost:3000/internal/events | node -pe "const e=JSON.parse(require('fs').readFileSync(0,'utf8')).find((e) => e.type === 'booking.confirmed'); [e.version, e.id.length, !isNaN(Date.parse(e.occurredAt)), Object.keys(e.data).sort().join(','), e.data.userId, e.data.status, typeof e.data.showVersion].join(' ')"
+  xcurl -s localhost:3000/internal/events | node -pe "const e=JSON.parse(require('fs').readFileSync(0,'utf8')).find((e) => e.type === 'booking.confirmed'); [e.version, e.id.length, Date.parse(e.occurredAt) > 0, Object.keys(e.data).sort().join(','), e.data.userId, e.data.status, typeof e.data.showVersion].join(' ')"
   xcurl -s localhost:3000/internal/events | node -pe "const l=JSON.parse(require('fs').readFileSync(0,'utf8')); new Set(l.map((e) => e.id)).size === l.length"
   ```
 - [ ] Nothing is published for a failed request or a replay. Taking a taken seat is `409` and adds no event, and the same `Idempotency-Key` twice adds exactly one event in total. Expected: `409`, `unchanged`, `201`, `201`, `1`:

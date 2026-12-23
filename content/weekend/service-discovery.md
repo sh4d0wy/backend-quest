@@ -45,7 +45,7 @@ four() { for k in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' localhost
 
   ```bash
   curl -s -o /dev/null -w '%{http_code}\n' localhost:3000/v1/venues
-  # after the second restart and the gateway:
+  : 'after the second restart and the gateway:'
   waitn app 1
   curl -s localhost:8500/v1/services/app | field "instances.map((i) => i.id + ' ' + i.url).join(',')"
   curl -s -D - -o /dev/null localhost:3000/v1/venues | tr -d '\r' | grep -i '^x-instance:' | awk '{print $2}'
