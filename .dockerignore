@@ -6,3 +6,4 @@
 topics_to_cover
 **/*.tsbuildinfo
 coverage
+.weekend-ref

@@ -180,7 +180,7 @@ export function Curriculum({ subject }: { subject: string }) {
             key={cat.slug}
             id={cat.slug}
             aria-labelledby={`${cat.slug}-title`}
-            className={`panel rise scroll-mt-20 rounded-xl p-4 sm:p-6 ${pct === 100 ? "panel-ticks" : ""}`}
+            className={`panel rise scroll-mt-[calc(var(--header-h)+1rem)] rounded-xl p-4 sm:p-6 ${pct === 100 ? "panel-ticks" : ""}`}
             style={{ "--i": ci } as React.CSSProperties}
           >
             <div className="mb-4 flex items-center gap-4">
@@ -209,7 +209,7 @@ export function Curriculum({ subject }: { subject: string }) {
                 const upNext = ch.slug === next?.slug;
                 const last = i === cat.chapters.length - 1 && probTotal === 0;
                 return (
-                  <li key={ch.slug} id={upNext ? "up-next" : undefined} className="relative scroll-mt-32">
+                  <li key={ch.slug} id={upNext ? "up-next" : undefined} className="relative scroll-mt-[calc(var(--header-h)+3rem)]">
                     {/* trail segment from this node to the next one; lit once this node is cleared */}
                     {!last && (
                       <span

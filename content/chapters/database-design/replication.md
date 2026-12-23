@@ -268,7 +268,7 @@ Run a Postgres leader and follower with Docker, watch streaming replication work
 
 ```bash
 docker network create rep
-docker run -d --name leader --network rep -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:17 \
+docker run -d --name leader --network rep -e POSTGRES_PASSWORD=pw -p 5442:5432 postgres:17 \
   -c wal_level=replica -c max_wal_senders=5 -c hot_standby=on
 ```
 
@@ -277,14 +277,14 @@ Create a replication user on the leader, then clone it:
 ```bash
 docker exec leader psql -U postgres -c "CREATE ROLE rep REPLICATION LOGIN PASSWORD 'pw';"
 docker exec leader bash -c "echo 'host replication rep all scram-sha-256' >> \$PGDATA/pg_hba.conf" && docker exec leader psql -U postgres -c "SELECT pg_reload_conf();"
-docker run -d --name follower --network rep -e PGPASSWORD=pw -p 5433:5432 postgres:17 bash -c \
-  "pg_basebackup -h leader -U rep -D /var/lib/postgresql/data -R -P && exec postgres -c hot_standby=on"
+docker run -d --name follower --network rep -e PGPASSWORD=pw -p 5443:5432 --user postgres postgres:17 bash -c \
+  "chmod 700 /var/lib/postgresql/data; [ -s /var/lib/postgresql/data/PG_VERSION ] || pg_basebackup -h leader -U rep -D /var/lib/postgresql/data -R -X stream; exec postgres -c hot_standby=on"
 ```
 
 ### Steps
 
-1. If the follower fails to start because the data directory is not empty or has wrong permissions, adjust with a fresh volume and `chown postgres`; check `docker logs follower`.
-2. On the leader create a table and insert a row; read it from the follower (`psql -p 5433`).
+1. Check that the follower runs (`docker logs follower`). It runs as the `postgres` user because Postgres refuses to start as root, `chmod 700` is needed because the server rejects a data directory that others can read, and `pg_basebackup` runs only when the directory is still empty, so `docker start follower` works later. If it fails anyway, remove it with `docker rm -fv follower` (this drops its volume) and run it again.
+2. On the leader create a table and insert a row; read it from the follower (`psql -h localhost -p 5443 -U postgres`).
 3. Try an `INSERT` on the follower and note the read-only error.
 4. Pause replay on the follower with `SELECT pg_wal_replay_pause();`, write on the leader, read on the follower (stale), then `SELECT pg_wal_replay_resume();`.
 5. Check `SELECT * FROM pg_stat_replication;` on the leader for lag columns.

@@ -4,8 +4,9 @@ import remarkGfm from "remark-gfm";
 import { chapterSlug, TermLink } from "./Glossary";
 import { Mermaid } from "./Mermaid";
 
-/** Chapter/problem Markdown per "Chapter content format": GFM, no raw HTML, client-side Mermaid. */
-export function Markdown({ children }: { children: string }) {
+/** Chapter/problem Markdown per "Chapter content format": GFM, no raw HTML, client-side Mermaid.
+ * `h3Level`: heading level announced for `###` when the text sits deeper in a page than a chapter does. */
+export function Markdown({ children, h3Level }: { children: string; h3Level?: number }) {
   return (
     <div className="prose-quest">
       <ReactMarkdown
@@ -37,6 +38,7 @@ export function Markdown({ children }: { children: string }) {
               </a>
             );
           },
+          h3: ({ children }) => <h3 aria-level={h3Level}>{children}</h3>,
           img({ src, alt }) {
             // Content assets are static files of unknown size; next/image would need dimensions.
             // eslint-disable-next-line @next/next/no-img-element

@@ -174,12 +174,14 @@ export const xpEvents = pgTable("xp_events", {
   id: serial().primaryKey(),
   userId: userId(),
   amount: integer().notNull(),
-  reason: text().notNull(), // chapter_read | exercise_solved | problem_done
+  reason: text().notNull(), // chapter_read | exercise_solved | problem_done | weekend_done
   chapterId: integer().references(() => chapters.id),
   exerciseId: integer().references(() => exercises.id),
   problemId: integer().references(() => problems.id),
+  weekend: date(), // weekend_done only: the test's Saturday; this row is also the test's "done" record (D48)
   createdAt: createdAt(),
 }, (t) => [
   // XP is awarded at most once per (user, reason, source), even under concurrent requests.
-  unique().on(t.userId, t.reason, t.chapterId, t.exerciseId, t.problemId).nullsNotDistinct(),
+  // Named by hand: the generated name would exceed Postgres' 63 characters.
+  unique("xp_events_once_unique").on(t.userId, t.reason, t.chapterId, t.exerciseId, t.problemId, t.weekend).nullsNotDistinct(),
 ]);

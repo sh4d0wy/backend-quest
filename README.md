@@ -163,7 +163,7 @@ After you add files, run `pnpm -F web db:seed`. The seed validates every file an
 
 ## Project docs
 
-The project is developed with Claude Code. One subagent owns each area (backend, frontend, judge, content), and the agents coordinate through shared files in `.claude/context/`:
+The project is developed with Claude Code. One subagent owns each area (backend, frontend, judge, content), a `reviewer` agent checks every finished task and is the only one that commits, and the agents coordinate through shared files in `.claude/context/`:
 
 - [contracts.md](.claude/context/contracts.md): REST API, DB schema, and the exercise and chapter formats (the source of truth).
 - [decisions.md](.claude/context/decisions.md): an append-only log of design decisions and the reasons behind them.

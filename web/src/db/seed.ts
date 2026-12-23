@@ -2,13 +2,15 @@
 // stale rows without it are deleted, stale rows with it stay (chapters become unavailable).
 // Sources: content/subjects.json, content/categories.json, content/problems.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
 // chapter frontmatter (wins over curriculum.md), content/glossary.json, exercise problem.md frontmatter + tests.json.
+// content/weekend/*.md is only validated: the API reads those files directly.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, exists, inArray, not, notInArray, sql } from "drizzle-orm";
 import { loadExercise } from "judge";
-import { CONTENT_DIR, REPO_ROOT, SLUG, chapterFile, exerciseDir, readIfExists, splitFrontmatter } from "../server/content";
+import { CONTENT_DIR, REPO_ROOT, SLUG, WEEKEND_DIR, chapterFile, exerciseDir, readIfExists, splitFrontmatter, weekendFile } from "../server/content";
 import { parseGlossary } from "../server/glossary";
 import { NEETCODE_150, parseProblems } from "../server/problems";
+import { parseWeekendFile } from "../server/weekend";
 import { db } from "./index";
 import { categories, chapterProgress, chapters, exercises, problemProgress, problems, solutionReveals, subjects, submissions, xpEvents } from "./schema";
 
@@ -99,6 +101,20 @@ async function readExerciseDirs(chapterSlugs: Set<string>) {
   return out;
 }
 
+// Returns the Backend topics without a weekend file. A missing directory = every topic is missing.
+async function checkWeekendFiles(backendSlugs: string[]) {
+  const names = await readdir(WEEKEND_DIR).catch((e) => {
+    if (e.code === "ENOENT") return [];
+    throw e;
+  });
+  const found = new Set(names.filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3)));
+  for (const slug of found) {
+    check(backendSlugs.includes(slug), `content/weekend/${slug}.md`, "the filename must be a Backend topic slug");
+    parseWeekendFile(slug, await readFile(weekendFile(slug), "utf8"));
+  }
+  return backendSlugs.filter((s) => !found.has(s));
+}
+
 async function main() {
   const subs = await readSubjects();
   const cats = await readCategories(new Set(subs.map((s) => s.slug)));
@@ -109,6 +125,8 @@ async function main() {
   const dsaCats = new Set(cats.filter((c) => c.subject === "dsa").map((c) => c.slug));
   const probs = parseProblems(await readIfExists(join(CONTENT_DIR, "problems.json")), topics.filter((t) => dsaCats.has(t.category)).map((t) => t.slug));
   const glossary = parseGlossary(await readIfExists(join(CONTENT_DIR, "glossary.json")), topics.map((t) => t.slug));
+  const backendCats = new Set(cats.filter((c) => c.subject === "backend").map((c) => c.slug));
+  const noWeekend = await checkWeekendFiles(topics.filter((t) => backendCats.has(t.category)).map((t) => t.slug));
 
   // Self-check: curriculum.md and categories.json must agree, so "% done" denominators match the listed topics.
   for (const c of cats) {
@@ -180,6 +198,7 @@ async function main() {
     console.log(`db:seed: ${subs.length} subjects, ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises, ${probs.length} problems (${probs.length ? NEETCODE_150 : 0} NeetCode 150)`);
     if (deletedEx.length || deletedCh.length || deletedP.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedP, ...deletedCh].map((r) => r.slug).join(", ")}`);
     if (glossary.missing.length) console.warn(`db:seed: ${glossary.missing.length} topics have no glossary definition: ${glossary.missing.join(", ")}`);
+    if (noWeekend.length) console.warn(`db:seed: ${noWeekend.length} Backend topics have no weekend file: ${noWeekend.join(", ")}`);
     if (kept.length) console.warn(`db:seed: kept stale chapters with progress (now unavailable): ${kept.map((r) => r.slug).join(", ")}`);
   });
 }

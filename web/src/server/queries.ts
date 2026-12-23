@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { categories, chapterProgress, chapters, problemProgress, problems, solutionReveals, subjects, submissions } from "@/db/schema";
 import { ApiError } from "./http";
 import { problemUrl } from "./problems";
+import { dayOf } from "./streak";
 import { unlockedChapterIds } from "./unlock";
 
 /** Exercise ids the user has at least one AC submission for. */
@@ -20,7 +21,7 @@ export async function revealedExerciseIds(userId: string) {
 /** Every chapter in course order (subject, category, chapter position) with the user's read state and lock state (per subject, D26). */
 export async function courseChapters(userId: string) {
   const rows = await db.select({
-    id: chapters.id, slug: chapters.slug, title: chapters.title, available: chapters.available, category: chapters.category,
+    id: chapters.id, slug: chapters.slug, title: chapters.title, must: chapters.isMust, available: chapters.available, category: chapters.category,
     subject: categories.subject, read: isNotNull(chapterProgress.chapterId).mapWith(Boolean), readAt: chapterProgress.readAt,
   })
     .from(chapters)
@@ -30,6 +31,12 @@ export async function courseChapters(userId: string) {
     .orderBy(asc(subjects.position), asc(categories.position), asc(chapters.position));
   const unlocked = unlockedChapterIds(rows);
   return rows.map((r) => ({ ...r, unlocked: unlocked.has(r.id), locked: !unlocked.has(r.id) }));
+}
+
+/** The Backend chapters the user has read, in course order, for the weekend tests (D48). */
+export async function readBackendTopics(userId: string) {
+  return (await courseChapters(userId)).flatMap(({ subject, slug, title, must, readAt }) =>
+    subject === "backend" && readAt ? [{ slug, title, must, readAt, readDay: dayOf(readAt) }] : []);
 }
 
 /** Throws 403 `locked` if the chapter is locked for the user (D20). */

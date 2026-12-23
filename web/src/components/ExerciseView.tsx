@@ -8,7 +8,7 @@ import type { BeforeMount } from "@monaco-editor/react";
 import { type ExerciseDetail, fetcher, postJson, type SubmitResponse } from "./api";
 import { mono } from "./fonts";
 import { Markdown } from "./Markdown";
-import { Bolt, Check, DifficultyBadge, LoadError, Loading, XpChip } from "./ui";
+import { Bolt, Check, ConfirmBox, DifficultyBadge, LoadError, Loading, XpChip } from "./ui";
 import { VerdictPanel } from "./VerdictPanel";
 
 // shortcut: @monaco-editor/react loads Monaco from its default CDN (jsdelivr); bundle monaco-editor locally if offline use matters.
@@ -67,39 +67,29 @@ const editorOptions = {
 /** "Show solution" with an inline confirm (D38): revealing forfeits the XP and closes submissions. */
 function ShowSolution({ solved, xp, onReveal }: { solved: boolean; xp: number; onReveal: () => Promise<void> }) {
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const btn = "rounded-md px-2 py-1 text-sm font-semibold transition-colors";
   if (!asking)
     return (
-      <button type="button" onClick={() => setAsking(true)} className={`${btn} ml-auto text-ink-400 underline underline-offset-2 hover:text-ember`}>
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        className="ml-auto rounded-md px-2 py-1 text-sm font-semibold text-ink-400 underline underline-offset-2 transition-colors hover:text-ember"
+      >
         Show solution
       </button>
     );
   return (
-    <div role="group" aria-labelledby="reveal-warning" className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-ember/40 bg-ember/5 px-3 py-2 text-sm">
-      <span id="reveal-warning" className="mr-auto text-ink-200">
-        {solved
-          ? "Show the solution? You keep the XP you already earned, but you can't submit this side quest again."
-          : `Show the solution? You forfeit this side quest's +${xp} XP and can't submit it afterwards.`}
-      </span>
-      <button
-        type="button"
-        disabled={busy}
-        aria-busy={busy}
-        onClick={async () => {
-          setBusy(true);
-          await onReveal().finally(() => setBusy(false));
-          setAsking(false);
-        }}
-        className={`${btn} bg-ember text-void hover:brightness-110 disabled:opacity-60`}
-      >
-        Yes, show it
-      </button>
-      {/* Focus lands on the safe choice: the trigger button is gone, so focus must move into the confirm. */}
-      <button type="button" autoFocus onClick={() => setAsking(false)} className={`${btn} text-ink-400 hover:text-ink-100`}>
-        Cancel
-      </button>
-    </div>
+    <ConfirmBox
+      yes="Yes, show it"
+      onYes={async () => {
+        await onReveal();
+        setAsking(false);
+      }}
+      onCancel={() => setAsking(false)}
+    >
+      {solved
+        ? "Show the solution? You keep the XP you already earned, but you can't submit this side quest again."
+        : `Show the solution? You forfeit this side quest's +${xp} XP and can't submit it afterwards.`}
+    </ConfirmBox>
   );
 }
 
