@@ -249,12 +249,9 @@ export function Avatar() {
             <span role="status" className="sr-only">
               {starPop ? `Power star ${starPop} of ${STARS}` : ""}
             </span>
-            <div className="flex items-baseline justify-between font-display text-sm font-bold">
-              <span className="text-gold">
-                <CountUp value={into} /> / {need} XP
-              </span>
-              <span className="text-ink-400">Lv {level + 1}</span>
-            </div>
+            <p className="font-display text-sm font-bold text-gold">
+              <CountUp value={into} /> / {need} XP
+            </p>
             <div
               role="progressbar"
               aria-label={`XP to level ${level + 1}`}
@@ -268,10 +265,12 @@ export function Avatar() {
                 style={{ width: `${(into / need) * 100}%` }}
               />
             </div>
-            <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-400">
+            <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-ink-400">
               {need - into} XP to
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: nextForm.aura, boxShadow: `0 0 6px ${nextForm.aura}` }} />
-              <span className="font-semibold text-ink-100">{nextForm.name}</span>
+              <span>
+                <span className="font-semibold text-ink-100">{nextForm.name}</span> (Lv {level + 1})
+              </span>
             </p>
           </>
         ) : (
