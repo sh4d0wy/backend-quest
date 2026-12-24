@@ -56,6 +56,7 @@ test("crossed: transformations and power stars", () => {
   assert.deepEqual(crossed(null, 370), none); // nothing stored: record silently
   assert.deepEqual(crossed(370, 370), none);
   assert.deepEqual(crossed(400, 370), none);
+  assert.deepEqual(crossed(1500, 0), none); // plan reset (D61): XP drops to 0 silently, useCrossing then stores 0
   assert.deepEqual(crossed(360, 370), none); // same star
   assert.deepEqual(crossed(340, 370), { levelUp: false, newForm: null, newStar: 4 });
   assert.deepEqual(crossed(170, 370), { levelUp: false, newForm: null, newStar: 4 }); // several stars: the newest
