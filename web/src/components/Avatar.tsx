@@ -41,10 +41,10 @@ const form = (
 /** Goku's nine forms, one per level (D59). */
 export const FORMS: Form[] = [
   form("base", "Base Goku", 0, "#bfe3ff", [70, 81], [4, 720], [7, 0]),
-  form("ssj", "Super Saiyan", 150, "#ffc53d", [70, 83], [2, 360], [12, 6]),
-  form("ssj2", "Super Saiyan 2", 400, "#ffd84a", [74, 82], [2, 240], [11, 5]),
-  form("ssj3", "Super Saiyan 3", 800, "#ffb020", [74, 85], [2, 700], [12, 6]),
-  form("god", "Super Saiyan God", 1400, "#ff3b5c", [62, 88], [2, 360], [8, 3]),
+  form("ssj", "Super Saiyan", 150, "#ffc53d", [70, 83], [4, 1000], [13, 6]),
+  form("ssj2", "Super Saiyan 2", 400, "#ffd84a", [74, 82], [4, 1000], [11, 2]),
+  form("ssj3", "Super Saiyan 3", 800, "#ffb020", [74, 85], [4, 1000], [13, 7]),
+  form("god", "Super Saiyan God", 1400, "#ff3b5c", [62, 87], [4, 1000], [10, 3]),
   form("blue", "Super Saiyan Blue", 2200, "#3dd8ff", [60, 87], [2, 200], [9, 4]),
   form("kaioken", "Blue Kaioken ×100", 3300, "#ff2d55", [76, 82], [4, 720], [10, 3]),
   form("ui-sign", "Ultra Instinct Sign", 4800, "#c7c9ff", [60, 68], [4, 720], [9, 2]),

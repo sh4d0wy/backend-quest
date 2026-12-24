@@ -688,4 +688,46 @@
 .tf-text {
   animation: stamp 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 1.4s both;
 }
+/* Lightning cracking around the new form from the flash on, while the popup is open; behind the sprite, clipped by the panel.
+   Every keyframe ends invisible, so the reduced-motion rule (one 0.01 ms run, fill both) leaves no bolts. */
+@keyframes tf-bolt {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 0.15;
+  }
+  10% {
+    opacity: 1;
+  }
+  17% {
+    opacity: 0;
+  }
+}
+.tf-bolts {
+  position: absolute;
+  top: -14%;
+  left: -40%;
+  width: 180%;
+  height: 112%;
+  overflow: visible;
+  pointer-events: none;
+}
+.tf-bolt {
+  fill: none;
+  stroke: var(--aura);
+  stroke-width: 3;
+  stroke-linejoin: miter;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px var(--aura)) drop-shadow(0 0 14px var(--aura));
+  /* steps: each keyframe snaps on or off, lightning never fades */
+  animation: tf-bolt var(--t) steps(1, end) calc(1s + var(--d)) infinite both;
+}
+.tf-bolt:nth-child(odd) {
+  stroke: #fff;
+}
 }
