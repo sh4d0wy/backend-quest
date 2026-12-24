@@ -1,43 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import useSWR from "swr";
-import { fetcher, type Stats } from "./api";
-import { authClient } from "./auth-client";
-import { type Form, formAt, levelFor, Sprite } from "./Avatar";
+import { useState } from "react";
+import { FORMS, type Form, levelFor, Sprite, useCrossing } from "./Avatar";
 
-/** What moving from `prev` to `level` unlocked; with several forms skipped the newest wins. `prev` null = nothing stored yet. */
-export function crossed(prev: number | null, level: number) {
-  if (prev === null || level <= prev) return { levelUp: false, newForm: null };
-  const f = formAt(level);
-  return { levelUp: true, newForm: f === formAt(prev) ? null : f };
-}
-
-/** Transformation popup, mounted once in the site layout: XP can be earned on any page (D58). */
+/** Transformation popup, mounted once in the site layout: XP can be earned on any page, and every level is a new form (D59). */
 export function LevelUp() {
-  const { data } = useSWR<Stats>("/api/stats", fetcher);
   const [shown, setShown] = useState<{ from: Form; to: Form; level: number }>();
   const [acting, setActing] = useState(true);
-  const [checked, setChecked] = useState<string>();
-  const level = data && levelFor(data.xp).level;
-  // Per account: progress is per user (D35) and a shared browser must not leak one user's level into another's (D37).
-  const userId = authClient.useSession().data?.user.id;
-  const key = userId && `avatar-level:${userId}`;
-
-  // Compare with the stored level during render (reads only; stats are client-only, so never during SSR), store it after commit.
-  if (key && level !== undefined && `${key}=${level}` !== checked) {
-    setChecked(`${key}=${level}`);
-    const stored = Number(localStorage.getItem(key) ?? NaN);
-    const prev = Number.isFinite(stored) ? stored : null;
-    const { newForm } = crossed(prev, level);
-    if (newForm) {
-      setActing(true);
-      setShown({ from: formAt(prev!), to: newForm, level });
-    }
-  }
-  useEffect(() => {
-    if (key && level !== undefined) localStorage.setItem(key, String(level));
-  }, [key, level]);
+  useCrossing("avatar-xp", (c, prevXp) => {
+    if (!c.newForm) return;
+    setActing(true);
+    setShown({ from: levelFor(prevXp).form, to: c.newForm, level: FORMS.indexOf(c.newForm) + 1 });
+  });
 
   if (!shown) return null;
   return (
@@ -60,7 +34,7 @@ export function LevelUp() {
             <Sprite form={shown.from} />
           </div>
           <div className="tf-new [grid-area:1/1]">
-            <Sprite form={shown.to} acting={acting} onActEnd={() => setActing(false)} actDelay="1.15s" />
+            <Sprite form={shown.to} acting={acting} onActEnd={() => setActing(false)} actDelay="1.15s" whole />
           </div>
         </div>
         <div aria-live="assertive" className="tf-text relative space-y-1">

@@ -556,8 +556,17 @@
   animation-iteration-count: infinite;
 }
 
-/* Goku avatar (D58): pixel sprite strips stepped through by background-position; --aura is the form colour.
+/* Goku avatar (D58, D59): pixel sprite strips stepped through by background-position; --aura is the form colour.
    Under reduced motion the strips have no fill mode, so the sprite rests on its first frame. */
+/* 3x on phones (widest frame 76 px = 228 px in about 238 px of room at 320 px wide), 4x from sm, where the card has 304 px or more. */
+.sprite-stage {
+  --px: 3px;
+}
+@media (width >= 40rem) {
+  .sprite-stage {
+    --px: 4px;
+  }
+}
 .sprite {
   position: relative;
   background-repeat: no-repeat;
@@ -594,7 +603,13 @@
   position: absolute;
   inset: 12% 8% -4%;
   border-radius: 50% 50% 45% 45%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--aura) 55%, transparent), color-mix(in srgb, var(--aura) 16%, transparent) 65%, transparent);
+  /* each power star (--power 0-5) brightens it a step */
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura) calc(40% + var(--power, 0) * 8%), transparent),
+    color-mix(in srgb, var(--aura) calc(12% + var(--power, 0) * 3%), transparent) 65%,
+    transparent
+  );
   filter: blur(10px);
   transform-origin: 50% 100%;
   animation: aura 2.4s ease-in-out infinite;
@@ -603,59 +618,6 @@
 .aura.aura-flare {
   animation: aura-flare 1.2s ease-out;
 }
-/* SSJ2: lightning sparks crackling around the aura. */
-@keyframes spark {
-  0%,
-  7% {
-    opacity: 1;
-  }
-  8%,
-  100% {
-    opacity: 0;
-  }
-}
-.sparks {
-  position: absolute;
-  inset: 8% 0 10%;
-  stroke: #eafcff;
-  filter: drop-shadow(0 0 3px #6fe4ff);
-  pointer-events: none;
-}
-.sparks path {
-  opacity: 0;
-  animation: spark 1.3s steps(1) infinite;
-}
-.sparks path:nth-child(2) {
-  animation-delay: 0.45s;
-}
-.sparks path:nth-child(3) {
-  animation-delay: 0.9s;
-}
-/* Small "LEVEL UP!" over the level badge: stamps in, holds, floats away. */
-@keyframes lvl-stamp {
-  0% {
-    opacity: 0;
-    transform: scale(1.4);
-  }
-  12% {
-    opacity: 1;
-    transform: scale(0.96);
-  }
-  18% {
-    transform: none;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-.lvl-stamp {
-  animation: lvl-stamp 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
 /* Transformation popup: old form, white flash with an aura burst, new form powering up, rays and the title stamp. */
 .tf-dialog::backdrop {
   background: color-mix(in srgb, var(--void) 88%, transparent);

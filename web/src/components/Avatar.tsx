@@ -3,66 +3,96 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { fetcher, type Stats } from "./api";
+import { authClient } from "./auth-client";
 import { CountUp, LoadError, Loading } from "./ui";
 
-type Strip = { src: string; frames: number; ms: number };
+type Strip = { src: string; frames: number; ms: number; loop?: number }; // loop: first action frame the card plays (D59)
 export type Form = {
   id: string;
   name: string;
-  minLevel: number;
+  xp: number; // XP to reach this form; level = position in FORMS + 1
   aura: string;
-  sparks?: boolean;
-  sprite: { w: number; h: number; scale: number; idle: Strip; action: Strip };
+  sprite: { w: number; h: number; idle: Strip; action: Strip }; // w, h: native frame px; drawn at 3× or 4× (.sprite-stage in quest.css)
 };
 
-const GOLD = "#ffc53d",
-  CRIMSON = "#ff3b5c",
-  CYAN = "#3dd8ff",
-  SILVER = "#dfe6ff";
-
-// shortcut: placeholder frame sizes, counts and durations until the sprite sheets are cut; the cut script's output replaces them per form.
-const form = (id: string, name: string, minLevel: number, aura: string, sparks = false): Form => ({
+// Frame sizes and counts come from the sprite cut (D59); every action frame plays for 120 ms. The action strip is the popup's whole
+// transformation; the card's 10 s action plays it from `loop`, where only frames already in this form remain.
+const form = (
+  id: string,
+  name: string,
+  xp: number,
+  aura: string,
+  [w, h]: [number, number],
+  idle: [number, number],
+  [frames, loop]: [number, number],
+): Form => ({
   id,
   name,
-  minLevel,
+  xp,
   aura,
-  sparks,
   sprite: {
-    w: 56,
-    h: 72,
-    scale: 3,
-    idle: { src: `/avatar/${id}-idle.png`, frames: 4, ms: 700 },
-    action: { src: `/avatar/${id}-action.png`, frames: 8, ms: 1400 },
+    w,
+    h,
+    idle: { src: `/avatar/${id}-idle.png`, frames: idle[0], ms: idle[1] },
+    action: { src: `/avatar/${id}-action.png`, frames, ms: frames * 120, loop },
   },
 });
 
-/** Goku's transformations by minimum level (D58). */
+/** Goku's nine forms, one per level (D59). */
 export const FORMS: Form[] = [
-  form("base", "Base Goku", 1, GOLD),
-  form("ssj", "Super Saiyan", 4, GOLD),
-  form("ssj2", "Super Saiyan 2", 7, GOLD, true),
-  form("ssj3", "Super Saiyan 3", 10, GOLD),
-  form("god", "Super Saiyan God", 13, CRIMSON),
-  form("blue", "Super Saiyan Blue", 16, CYAN),
-  form("ui-sign", "Ultra Instinct Sign", 20, SILVER),
-  form("ui", "Mastered Ultra Instinct", 25, SILVER),
+  form("base", "Base Goku", 0, "#bfe3ff", [70, 81], [4, 720], [7, 0]),
+  form("ssj", "Super Saiyan", 150, "#ffc53d", [70, 83], [2, 360], [12, 6]),
+  form("ssj2", "Super Saiyan 2", 400, "#ffd84a", [74, 82], [2, 240], [11, 5]),
+  form("ssj3", "Super Saiyan 3", 800, "#ffb020", [74, 85], [2, 700], [12, 6]),
+  form("god", "Super Saiyan God", 1400, "#ff3b5c", [62, 88], [2, 360], [8, 3]),
+  form("blue", "Super Saiyan Blue", 2200, "#3dd8ff", [60, 87], [2, 200], [9, 4]),
+  form("kaioken", "Blue Kaioken ×100", 3300, "#ff2d55", [76, 82], [4, 720], [10, 3]),
+  form("ui-sign", "Ultra Instinct Sign", 4800, "#c7c9ff", [60, 68], [4, 720], [9, 2]),
+  form("ui", "Mastered Ultra Instinct", 7000, "#e8eeff", [66, 66], [4, 720], [8, 0]),
 ];
 
-export const formAt = (level: number) => FORMS.findLast((f) => f.minLevel <= level)!;
+export const STARS = 5;
 
-/** XP to reach level L is 50·L·(L−1): L2 100, L4 600, L10 4500, L25 30000. */
+/** Level, form and power stars for a total XP. Star k of the current form fills at `form.xp + k/5 · gap`; Lv 9 is MAX with no stars. */
 export function levelFor(xp: number) {
-  const reach = (l: number) => 50 * l * (l - 1);
-  let level = Math.max(1, Math.floor((1 + Math.sqrt(1 + Math.max(0, xp) / 12.5)) / 2));
-  while (reach(level + 1) <= xp) level++; // guard float rounding either way
-  while (level > 1 && reach(level) > xp) level--;
-  return {
-    level,
-    into: xp - reach(level),
-    need: reach(level + 1) - reach(level),
-    form: formAt(level),
-    nextForm: FORMS.find((f) => f.minLevel > level) ?? null,
-  };
+  const i = FORMS.findLastIndex((f) => f.xp <= xp);
+  const form = FORMS[Math.max(0, i)];
+  const nextForm = FORMS[i + 1] ?? null;
+  const into = xp - form.xp;
+  const need = nextForm ? nextForm.xp - form.xp : 0;
+  return { level: Math.max(0, i) + 1, form, nextForm, into, need, stars: need ? Math.floor((into * STARS) / need) : 0 };
+}
+
+/** What moving from `prevXp` to `xp` crossed: a level (always a new form) or, within a level, a new power star. `prevXp` null = nothing stored yet. */
+export function crossed(prevXp: number | null, xp: number) {
+  const none = { levelUp: false, newForm: null, newStar: null };
+  if (prevXp === null || xp <= prevXp) return none;
+  const a = levelFor(prevXp),
+    b = levelFor(xp);
+  if (b.level > a.level) return { levelUp: true, newForm: b.form, newStar: null };
+  if (b.stars > a.stars) return { levelUp: false, newForm: null, newStar: b.stars };
+  return none;
+}
+
+/**
+ * Compares stats.xp with the XP last seen under `localStorage["<name>:<user id>"]` and calls `onCross` once per crossing.
+ * Per account (D35, D37); reads during render (stats load client-side only, never in SSR), stores after commit. Each caller uses its own name.
+ */
+export function useCrossing(name: string, onCross: (c: ReturnType<typeof crossed>, prevXp: number) => void) {
+  const { data } = useSWR<Stats>("/api/stats", fetcher);
+  const userId = authClient.useSession().data?.user.id;
+  const key = userId && `${name}:${userId}`;
+  const xp = data?.xp;
+  const [checked, setChecked] = useState<string>();
+  if (key && xp !== undefined && `${key}=${xp}` !== checked) {
+    setChecked(`${key}=${xp}`);
+    const stored = Number(localStorage.getItem(key) ?? NaN);
+    const c = crossed(Number.isFinite(stored) ? stored : null, xp);
+    if (c.levelUp || c.newStar) onCross(c, stored);
+  }
+  useEffect(() => {
+    if (key && xp !== undefined) localStorage.setItem(key, String(xp));
+  }, [key, xp]);
 }
 
 /** True once `src` has loaded, false if it failed, undefined while loading. */
@@ -77,9 +107,9 @@ function useLoaded(src: string) {
   return state?.src === src ? state.ok : undefined;
 }
 
-function Silhouette({ w, h, aura }: { w: number; h: number; aura: string }) {
+function Silhouette({ aura }: { aura: string }) {
   return (
-    <svg viewBox="0 0 56 72" width={w} height={h} aria-hidden className="relative block" style={{ filter: `drop-shadow(0 0 6px ${aura})` }}>
+    <svg viewBox="0 0 56 72" aria-hidden className="relative block h-full w-full" style={{ filter: `drop-shadow(0 0 6px ${aura})` }}>
       <path
         fill="var(--ink-700)"
         stroke={aura}
@@ -91,27 +121,39 @@ function Silhouette({ w, h, aura }: { w: number; h: number; aura: string }) {
   );
 }
 
-/** Aura, optional SSJ2 sparks and the pixel sprite. Idle loops; `acting` plays the action strip once, then `onActEnd`. */
-export function Sprite({ form, acting = false, onActEnd, actDelay }: { form: Form; acting?: boolean; onActEnd?: () => void; actDelay?: string }) {
-  const { w, h, scale } = form.sprite;
+/**
+ * Aura and the pixel sprite. Idle loops; `acting` plays the action strip once from its `loop` frame (the whole strip with `whole`, for the
+ * transformation popup), then `onActEnd`. `power` (stars) brightens the aura.
+ */
+export function Sprite({
+  form,
+  acting = false,
+  onActEnd,
+  actDelay,
+  power = 0,
+  whole = false,
+}: {
+  form: Form;
+  acting?: boolean;
+  onActEnd?: () => void;
+  actDelay?: string;
+  power?: number;
+  whole?: boolean;
+}) {
+  const { w, h } = form.sprite;
+  const px = (n: number) => `calc(${n} * var(--px))`; // whole-number scale from .sprite-stage, so pixels stay crisp
   const idleOk = useLoaded(form.sprite.idle.src);
   const actOk = useLoaded(form.sprite.action.src);
   const playing = acting && actOk === true;
   const strip = playing ? form.sprite.action : form.sprite.idle;
+  const from = playing && !whole ? (strip.loop ?? 0) : 0; // the action keyframe has no `from`, so it starts at this background-position
   return (
     <div
-      className="relative grid place-items-end justify-items-center"
-      style={{ "--aura": form.aura, width: w * scale, height: h * scale } as React.CSSProperties}
+      className="sprite-stage relative grid place-items-end justify-items-center"
+      style={{ "--aura": form.aura, "--power": power, width: px(w), height: px(h) } as React.CSSProperties}
       onAnimationEnd={(e) => e.animationName === "sprite-act" && onActEnd?.()}
     >
       <span aria-hidden className={`aura ${playing ? "aura-flare" : ""}`} />
-      {form.sparks && (
-        <svg aria-hidden viewBox="0 0 100 100" className="sparks" fill="none" strokeWidth="2.5" strokeLinejoin="bevel">
-          <path d="M18 20 28 34 20 38 32 56" />
-          <path d="M80 26 70 40 79 44 66 62" />
-          <path d="M50 4 44 16 54 20 46 30" />
-        </svg>
-      )}
       {idleOk ? (
         <div
           role="img"
@@ -119,32 +161,45 @@ export function Sprite({ form, acting = false, onActEnd, actDelay }: { form: For
           className={`sprite ${playing ? "acting" : ""}`}
           style={
             {
-              width: w * scale,
-              height: h * scale,
+              width: px(w),
+              height: px(h),
               backgroundImage: `url(${strip.src})`,
-              backgroundSize: `${w * strip.frames * scale}px ${h * scale}px`,
-              "--strip-w": `${w * strip.frames * scale}px`,
-              "--frames": strip.frames,
-              "--dur": `${strip.ms}ms`,
+              backgroundSize: `${px(w * strip.frames)} ${px(h)}`,
+              "--strip-w": px(w * strip.frames),
+              backgroundPosition: `${px(-from * w)} 0`,
+              "--frames": strip.frames - from,
+              "--dur": `${(strip.ms * (strip.frames - from)) / strip.frames}ms`,
               "--act-delay": actDelay ?? "0s",
             } as React.CSSProperties
           }
         />
       ) : (
-        <span role="img" aria-label={form.name}>
-          <Silhouette w={w * scale} h={h * scale} aura={form.aura} />
+        <span role="img" aria-label={form.name} className="h-full w-full">
+          <Silhouette aura={form.aura} />
         </span>
       )}
     </div>
   );
 }
 
-/** Dashboard character card: Goku in the current form, level, XP into the level, next form (D58). */
+function Star({ on, pop, color }: { on: boolean; pop: boolean; color: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden
+      className={`h-4 w-4 ${pop ? "stamp" : ""}`}
+      style={on ? { color, filter: `drop-shadow(0 0 4px ${color})` } : undefined}
+    >
+      <path fill={on ? "currentColor" : "var(--ink-700)"} d="M10 1.5 12.6 7l6 .7-4.5 4.1 1.2 5.9L10 14.8l-5.3 2.9 1.2-5.9L1.4 7.7l6-.7Z" />
+    </svg>
+  );
+}
+
+/** Dashboard character card: Goku in the current form, level, power stars, XP to the next form (D59). */
 export function Avatar() {
   const { data, error } = useSWR<Stats>("/api/stats", fetcher);
   const [acting, setActing] = useState(false);
-  const [seen, setSeen] = useState<number>();
-  const [levelUps, setLevelUps] = useState(0);
+  const [starPop, setStarPop] = useState<number>();
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -152,37 +207,30 @@ export function Avatar() {
     return () => clearInterval(id);
   }, []);
 
-  const lv = data && levelFor(data.xp);
-  // Stamp "LEVEL UP!" when the level grows in this session (state adjusted during render, like HeaderStats).
-  if (lv && lv.level !== seen) {
-    if (seen !== undefined && lv.level > seen) setLevelUps((n) => n + 1);
-    setSeen(lv.level);
-  }
+  // A new star (no new form; that is LevelUp's popup): pop it and power up once. Own storage name, since this card mounts later than the layout.
+  useCrossing("avatar-card-xp", (c) => {
+    if (!c.newStar) return;
+    setStarPop(c.newStar);
+    setActing(true);
+  });
 
   if (error) return <LoadError error={error} />;
-  if (!lv) return <Loading label="Loading avatar" />;
-  const { level, into, need, form, nextForm } = lv;
+  if (!data) return <Loading label="Loading avatar" />;
+  const { level, into, need, form, nextForm, stars } = levelFor(data.xp);
 
   return (
     <div
       aria-label={`Goku, ${form.name}, level ${level}`}
       role="group"
-      className="flex flex-col items-center gap-4 border-ink-800 pb-6 max-lg:border-b lg:border-r lg:pr-8 lg:pb-0"
+      className="flex min-w-0 flex-col items-center gap-4 border-ink-800 pb-6 max-lg:border-b lg:border-r lg:pr-3 lg:pb-0"
     >
       <div className="relative flex w-full justify-center pt-6">
-        <span className="absolute top-0 left-0 flex items-baseline gap-1 rounded-md border border-gold/40 bg-gold/10 px-2.5 py-1 font-display font-bold text-gold shadow-[0_0_16px_color-mix(in_srgb,var(--gold)_20%,transparent)]">
+        <span className="absolute top-0 left-0 z-10 flex items-baseline gap-1 rounded-md border border-gold/40 bg-gold/10 px-2.5 py-1 font-display font-bold text-gold shadow-[0_0_16px_color-mix(in_srgb,var(--gold)_20%,transparent)]">
           <span className="text-[0.65rem] tracking-widest">LV</span>
-          <span className="text-xl leading-none tabular-nums">{level}</span>
-          <span role="status" className="absolute -top-3 left-full ml-1">
-            {levelUps > 0 && (
-              <span key={levelUps} className="lvl-stamp block rounded-md bg-gold px-2 py-0.5 text-xs whitespace-nowrap text-void shadow-[0_0_16px_var(--gold)]">
-                LEVEL UP!
-              </span>
-            )}
-          </span>
+          <span className="text-xl leading-none tabular-nums">{nextForm ? level : "MAX"}</span>
         </span>
         <div className="relative">
-          <Sprite form={form} acting={acting} onActEnd={() => setActing(false)} />
+          <Sprite form={form} acting={acting} onActEnd={() => setActing(false)} power={nextForm ? stars : STARS} />
           <span aria-hidden className="absolute -bottom-1 left-1/2 h-3 w-3/5 -translate-x-1/2 rounded-[50%] bg-black/60 blur-[3px]" />
         </div>
       </div>
@@ -191,40 +239,49 @@ export function Avatar() {
         <p className="text-center font-display text-lg font-bold tracking-[0.15em] uppercase" style={{ color: form.aura }}>
           {form.name}
         </p>
-        <div className="flex items-baseline justify-between font-display text-sm font-bold">
-          <span className="text-gold">
-            <CountUp value={into} /> / {need} XP
-          </span>
-          <span className="text-ink-400">Lv {level + 1}</span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label={`XP to level ${level + 1}`}
-          aria-valuemin={0}
-          aria-valuemax={need}
-          aria-valuenow={into}
-          className="h-2.5 overflow-hidden rounded-full border border-ink-700 bg-ink-900"
-        >
-          <div
-            className="h-full origin-left animate-[grow-x_1.1s_cubic-bezier(0.2,0.8,0.2,1)_0.15s_both] rounded-full bg-gold shadow-[0_0_10px_var(--gold)] transition-[width] duration-700"
-            style={{ width: `${(into / need) * 100}%` }}
-          />
-        </div>
-        <p className="text-center text-xs text-ink-400">
-          {need - into} XP to Lv {level + 1}
-        </p>
-      </div>
-
-      <p className="flex items-center gap-2 text-sm text-ink-400">
         {nextForm ? (
           <>
-            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: nextForm.aura, boxShadow: `0 0 8px ${nextForm.aura}` }} />
-            Next form: <span className="font-semibold text-ink-100">{nextForm.name}</span> at Lv {nextForm.minLevel}
+            <div className="flex justify-center gap-1" role="img" aria-label={`${stars} of ${STARS} power stars`}>
+              {Array.from({ length: STARS }, (_, k) => (
+                <Star key={k} on={k < stars} pop={k + 1 === starPop} color={form.aura} />
+              ))}
+            </div>
+            <span role="status" className="sr-only">
+              {starPop ? `Power star ${starPop} of ${STARS}` : ""}
+            </span>
+            <div className="flex items-baseline justify-between font-display text-sm font-bold">
+              <span className="text-gold">
+                <CountUp value={into} /> / {need} XP
+              </span>
+              <span className="text-ink-400">Lv {level + 1}</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={`XP to level ${level + 1}`}
+              aria-valuemin={0}
+              aria-valuemax={need}
+              aria-valuenow={into}
+              className="h-2.5 overflow-hidden rounded-full border border-ink-700 bg-ink-900"
+            >
+              <div
+                className="h-full origin-left animate-[grow-x_1.1s_cubic-bezier(0.2,0.8,0.2,1)_0.15s_both] rounded-full bg-gold shadow-[0_0_10px_var(--gold)] transition-[width] duration-700"
+                style={{ width: `${(into / need) * 100}%` }}
+              />
+            </div>
+            <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-400">
+              {need - into} XP to
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: nextForm.aura, boxShadow: `0 0 6px ${nextForm.aura}` }} />
+              <span className="font-semibold text-ink-100">{nextForm.name}</span>
+            </p>
           </>
         ) : (
-          <span className="font-semibold text-ink-100">Final form reached</span>
+          <p className="text-center font-display text-sm font-bold text-gold">
+            Final form · <CountUp value={data.xp} /> XP total
+          </p>
         )}
-      </p>
+      </div>
+
+      <p className="text-[0.65rem] text-ink-500">Sprites: Que~ (qsab101), Ultimate LSW</p>
     </div>
   );
 }

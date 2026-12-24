@@ -184,7 +184,7 @@ export function PlanCalendar() {
 
   if (!plan)
     return (
-      <section aria-labelledby="plan-title" className="panel panel-ticks rise grid gap-8 rounded-xl p-6 sm:p-8 lg:grid-cols-[minmax(240px,300px)_1fr]">
+      <section aria-labelledby="plan-title" className="panel panel-ticks rise grid gap-8 rounded-xl p-6 sm:p-8 lg:grid-cols-[minmax(240px,320px)_1fr]">
         <Avatar />
         <div className="flex flex-wrap items-center gap-6">
           <div className="min-w-0 flex-1">
@@ -217,7 +217,7 @@ export function PlanCalendar() {
 
   return (
     <section aria-labelledby="plan-title" className="panel panel-ticks rise space-y-6 rounded-xl p-6 sm:p-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(240px,300px)_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(240px,320px)_1fr]">
         <Avatar />
         <div className="min-w-0 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
