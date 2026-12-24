@@ -35,7 +35,8 @@ export const POST = route(async (req, ctx: SlugCtx, userId) => {
   }
 
   return db.transaction(async (tx) => {
-    await tx.update(submissions).set({ verdict: result.verdict, results: result, judgedAt: new Date() }).where(eq(submissions.id, id));
+    const [kept] = await tx.update(submissions).set({ verdict: result.verdict, results: result, judgedAt: new Date() }).where(eq(submissions.id, id)).returning({ id: submissions.id });
+    if (!kept) return { submissionId: id, result, xpAwarded: 0, solved: false }; // deleted by a plan reset while judging (D61): award nothing
     const xpAwarded = result.verdict === "AC" ? await awardXp(tx, userId, { amount: ex.xp, reason: "exercise_solved", exerciseId: ex.id }) : 0;
     const solved = result.verdict === "AC"
       || (await tx.select({ id: submissions.id }).from(submissions).where(and(eq(submissions.userId, userId), eq(submissions.exerciseId, ex.id), eq(submissions.verdict, "AC"))).limit(1)).length > 0;

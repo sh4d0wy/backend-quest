@@ -1,8 +1,8 @@
 import { and, asc, eq, min } from "drizzle-orm";
 import { db } from "@/db";
-import { exercises, studyPlan, submissions } from "@/db/schema";
-import { route } from "@/server/http";
-import { buildPlan, type Unit } from "@/server/plan";
+import { activityDays, chapterProgress, exercises, leetcodeAccount, problemProgress, solutionReveals, studyPlan, submissions, xpEvents } from "@/db/schema";
+import { ApiError, route } from "@/server/http";
+import { buildPlan, parseResetBody, type Unit } from "@/server/plan";
 import { courseChapters, problemsOf } from "@/server/queries";
 import { dayOf } from "@/server/streak";
 
@@ -39,9 +39,20 @@ async function getPlan(userId: string) {
 
 export const GET = route(async (_req, _ctx, userId) => ({ plan: await getPlan(userId) }));
 
-// Starts or restarts the plan: day 1 = today (D15 zone); progress is kept.
-export const PUT = route(async (_req, _ctx, userId) => {
+// Starts or restarts the plan: day 1 = today (D15 zone). `{ reset: true }` also wipes all of the user's progress and unlinks LeetCode (D61).
+export const PUT = route(async (req, _ctx, userId) => {
+  const reset = parseResetBody(await req.text());
+  if (reset === null) throw new ApiError(400, "bad_request", "Body must be empty or JSON { reset?: boolean }");
   const startDay = dayOf();
-  await db.insert(studyPlan).values({ userId, startDay }).onConflictDoUpdate({ target: studyPlan.userId, set: { startDay } });
+  await db.transaction(async (tx) => {
+    if (reset) {
+      // Order matters (READ COMMITTED): the first two deletes (link, submissions) wait for an in-flight LeetCode sync or judge result holding their row locks,
+      // so the later deletes run after it commits and also remove what it wrote; one starting afterwards finds its row gone and writes nothing.
+      for (const t of [leetcodeAccount, submissions, problemProgress, chapterProgress, solutionReveals, xpEvents, activityDays]) {
+        await tx.delete(t).where(eq(t.userId, userId));
+      }
+    }
+    await tx.insert(studyPlan).values({ userId, startDay }).onConflictDoUpdate({ target: studyPlan.userId, set: { startDay } });
+  });
   return { plan: await getPlan(userId) };
 });

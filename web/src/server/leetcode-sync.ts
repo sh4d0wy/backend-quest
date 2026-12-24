@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { leetcodeAccount, problemProgress, problems } from "@/db/schema";
 import { ApiError } from "./http";
@@ -45,6 +45,11 @@ export async function syncLeetCode(userId: string) {
   for (const s of recent) if (!firstAc.has(s.titleSlug) || s.at < firstAc.get(s.titleSlug)!) firstAc.set(s.titleSlug, s.at);
 
   return db.transaction(async (tx) => {
+    // Lock the link first: if a plan reset (D61) or an unlink/relink removed or changed it while LeetCode was fetched, write nothing;
+    // a reset that starts now waits for this commit and then deletes what it wrote.
+    const [still] = await tx.select({ userId: leetcodeAccount.userId }).from(leetcodeAccount)
+      .where(and(account(userId), eq(leetcodeAccount.username, acc.username!))).for("update");
+    if (!still) throw new ApiError(400, "bad_request", "No LeetCode username is linked");
     const known = firstAc.size ? await tx.select().from(problems).where(inArray(problems.slug, [...firstAc.keys()])) : [];
     const matched: string[] = [];
     let xpAwarded = 0;
