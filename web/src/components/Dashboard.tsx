@@ -62,7 +62,8 @@ function SubjectBlock({ s, data, i }: { s: SubjectStats; data: Stats; i: number 
         <Ring percent={s.percent} size={96} stroke={9} label={`${s.title}: ${s.read} of ${s.topicCount} chapters read`}>
           <span className="font-display text-xl font-bold text-signal">{s.percent}%</span>
         </Ring>
-        <div className="min-w-0 flex-1">
+        {/* min-w-40: a long title ("AI Engineering") wraps below the ring on phones instead of overflowing */}
+        <div className="min-w-40 flex-1">
           <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Subject</p>
           <h2 id={`subj-${s.slug}`} className="scroll-mt-24 font-display text-3xl font-bold tracking-tight">
             {s.title}

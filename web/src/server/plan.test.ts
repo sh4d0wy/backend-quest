@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPlan, dayMood, unitDay, type PlanItemIn } from "./plan";
+import { buildPlan, dayMood, parseResetBody, unitDay, type PlanItemIn } from "./plan";
 
 const item = (slug: string, doneDay: string | null = null): PlanItemIn =>
   ({ kind: "chapter", subject: "backend", slug, title: slug, href: `/chapters/${slug}`, available: true, locked: false, doneDay });
@@ -51,4 +51,10 @@ test("late completions count, future days have no mood, subjects in order", () =
   assert.deepEqual([d1.done, d1.total, d1.mood], [2, 2, "starry"]); // ...and counts toward day 1's face
   assert.deepEqual([d2.done, d2.mood], [1, "smile"]);
   assert.deepEqual([d3.done, d3.mood, p.days[89].mood], [1, null, null]);
+});
+
+test("reset body: empty or {} = no reset, boolean reset passes, anything else is invalid", () => {
+  for (const t of ["", "  ", "{}", '{"reset":false}', '{"other":1}']) assert.equal(parseResetBody(t), false, t);
+  assert.equal(parseResetBody('{"reset":true}'), true);
+  for (const t of ["{", "null", "[]", "true", '"reset"', '{"reset":"true"}', '{"reset":1}', '{"reset":null}']) assert.equal(parseResetBody(t), null, t);
 });

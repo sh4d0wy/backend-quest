@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import useSWR from "swr";
+import useSWR, { mutate as globalMutate } from "swr";
+import { Avatar } from "./Avatar";
 import { fetcher, type Plan, type PlanDay, type PlanItem, putJson } from "./api";
 import { Check, ExternalLink, LoadError, Loading, Lock } from "./ui";
 
@@ -122,16 +123,29 @@ function DayChecklist({ day, plan }: { day: PlanDay; plan: Plan }) {
 function Restart({ onRestart }: { onRestart: () => Promise<void> }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Focus follows the swap between the link and the confirm group, so keyboard users never land on <body>.
+  const [focusBack, setFocusBack] = useState(false);
+  const close = () => {
+    setAsking(false);
+    setFocusBack(true);
+  };
   const btn = "rounded-md px-2 py-1 text-sm font-semibold transition-colors";
   if (!asking)
     return (
-      <button type="button" onClick={() => setAsking(true)} className={`${btn} text-ink-400 underline underline-offset-2 hover:text-signal`}>
+      <button
+        type="button"
+        autoFocus={focusBack}
+        onClick={() => setAsking(true)}
+        className={`${btn} text-ink-400 underline underline-offset-2 hover:text-signal`}
+      >
         Restart plan
       </button>
     );
   return (
-    <span className="flex items-center gap-2 text-sm">
-      <span className="text-ink-300">Restart from today?</span>
+    <span className="flex max-w-md flex-wrap items-center gap-2 text-sm">
+      <span role="alert" className="text-ink-300">
+        Restart erases all progress: chapters, code, XP, streak, and unlinks LeetCode. It can&apos;t be undone. Start over at Lv 1?
+      </span>
       <button
         type="button"
         disabled={busy}
@@ -139,13 +153,13 @@ function Restart({ onRestart }: { onRestart: () => Promise<void> }) {
         onClick={async () => {
           setBusy(true);
           await onRestart().finally(() => setBusy(false));
-          setAsking(false);
+          close();
         }}
         className={`${btn} bg-ember text-void hover:brightness-110 disabled:opacity-60`}
       >
-        Yes
+        Erase and restart
       </button>
-      <button type="button" onClick={() => setAsking(false)} className={`${btn} text-ink-400 hover:text-ink-100`}>
+      <button type="button" autoFocus onClick={close} className={`${btn} text-ink-400 hover:text-ink-100`}>
         Cancel
       </button>
     </span>
@@ -159,12 +173,14 @@ export function PlanCalendar() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
 
-  async function start() {
+  /** `reset` (Restart only) wipes all progress server-side (D61), so every cached key is revalidated, not only the plan. */
+  async function start(reset = false) {
     setBusy(true);
     setErr(undefined);
     try {
-      await mutate(await putJson<PlanResponse>("/api/plan", {}), { revalidate: false });
+      await mutate(await putJson<PlanResponse>("/api/plan", reset ? { reset: true } : {}), { revalidate: false });
       setSelected(null);
+      if (reset) await globalMutate(() => true);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -177,33 +193,36 @@ export function PlanCalendar() {
   const { plan } = data;
   const errLine = err && (
     <p role="alert" className="text-sm text-danger">
-      Could not start the plan: {err}
+      Could not {plan ? "restart" : "start"} the plan: {err}
     </p>
   );
 
   if (!plan)
     return (
-      <section aria-labelledby="plan-title" className="panel panel-ticks rise flex flex-wrap items-center gap-6 rounded-xl p-6 sm:p-8">
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">90-day plan</p>
-          <h2 id="plan-title" className="mt-1 font-display text-3xl font-bold tracking-tight">
-            Finish Backend + System Design + DSA in 90 days
-          </h2>
-          <p className="mt-2 max-w-2xl text-ink-400">
-            Every day gets a short list of chapters, exercises and LeetCode problems in course order. Each day earns a face: 😞 under half done, 🙂
-            half or more, 🤩 all of it.
-          </p>
-          {errLine}
+      <section aria-labelledby="plan-title" className="panel panel-ticks rise grid gap-8 rounded-xl p-6 sm:p-8 lg:grid-cols-[minmax(240px,320px)_1fr]">
+        <Avatar />
+        <div className="flex flex-wrap items-center gap-6">
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">90-day plan</p>
+            <h2 id="plan-title" className="mt-1 font-display text-3xl font-bold tracking-tight">
+              Finish Backend + System Design + DSA in 90 days
+            </h2>
+            <p className="mt-2 max-w-2xl text-ink-400">
+              Every day gets a short list of chapters, exercises and LeetCode problems in course order. Each day earns a face: 😞 under half done, 🙂 half or
+              more, 🤩 all of it.
+            </p>
+            {errLine}
+          </div>
+          <button
+            type="button"
+            onClick={() => start()}
+            disabled={busy}
+            aria-busy={busy}
+            className="rounded-md bg-signal px-5 py-3 font-display text-lg font-bold text-void shadow-[0_0_24px_color-mix(in_srgb,var(--signal)_35%,transparent)] transition hover:brightness-110 disabled:opacity-60"
+          >
+            Start 90-day plan
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={start}
-          disabled={busy}
-          aria-busy={busy}
-          className="rounded-md bg-signal px-5 py-3 font-display text-lg font-bold text-void shadow-[0_0_24px_color-mix(in_srgb,var(--signal)_35%,transparent)] transition hover:brightness-110 disabled:opacity-60"
-        >
-          Start 90-day plan
-        </button>
       </section>
     );
 
@@ -213,60 +232,72 @@ export function PlanCalendar() {
 
   return (
     <section aria-labelledby="plan-title" className="panel panel-ticks rise space-y-6 rounded-xl p-6 sm:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">90-day plan</p>
-          <h2 id="plan-title" className="mt-1 font-display text-3xl font-bold tracking-tight">
-            {plan.dayNumber > 90 ? "Plan complete" : `Day ${plan.dayNumber} of 90`}
-          </h2>
-          <p className="mt-1 text-sm text-ink-400">
-            {fmt(plan.startDay, { month: "short", day: "numeric", year: "numeric" })} → {fmt(plan.endDay, { month: "short", day: "numeric", year: "numeric" })}
-          </p>
-        </div>
-        <Restart onRestart={start} />
-      </div>
-      {errLine}
-
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {monthGrid(plan.startDay, plan.endDay).map((m) => (
-          <div key={m.key}>
-            <h3 className="mb-2 font-display text-sm font-bold tracking-[0.2em] text-ink-300 uppercase">{fmt(m.key, { month: "long", year: "numeric" })}</h3>
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEKDAYS.map((w) => (
-                <span key={w} aria-hidden className="pb-1 font-display text-[0.65rem] font-bold tracking-widest text-ink-500 uppercase">
-                  {w}
-                </span>
-              ))}
-              {m.cells.map((date, i) => {
-                const d = date ? byDate.get(date) : undefined;
-                if (!d)
-                  return (
-                    <span key={date ?? `pad${i}`} aria-hidden className="grid aspect-square place-items-center text-xs text-ink-700">
-                      {date ? utc(date).getUTCDate() : ""}
-                    </span>
-                  );
-                const today = d.date === plan.today;
-                const sel = d.n === current;
-                return (
-                  <button
-                    key={date}
-                    type="button"
-                    aria-pressed={sel}
-                    onClick={() => setSelected(d.n)}
-                    className={`plan-day relative flex aspect-square flex-col items-center justify-center rounded-md border text-xs transition-colors ${
-                      sel ? "border-signal bg-signal/15 text-ink-100" : today ? "border-signal/60 text-ink-100" : "border-ink-800 text-ink-400 hover:border-ink-500"
-                    } ${d.mood === "starry" ? "shadow-[inset_0_0_12px_color-mix(in_srgb,var(--gold)_25%,transparent)]" : ""}`}
-                  >
-                    <span aria-hidden className={`leading-none ${today ? "font-bold text-signal" : ""}`}>
-                      {utc(d.date).getUTCDate()}
-                    </span>
-                    {d.mood ? <Face day={d} live={today} /> : <span className="sr-only">{`${fmt(d.date)}, day ${d.n}`}</span>}
-                  </button>
-                );
-              })}
+      <div className="grid gap-8 lg:grid-cols-[minmax(240px,320px)_1fr]">
+        <Avatar />
+        <div className="min-w-0 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">90-day plan</p>
+              <h2 id="plan-title" className="mt-1 font-display text-3xl font-bold tracking-tight">
+                {plan.dayNumber > 90 ? "Plan complete" : `Day ${plan.dayNumber} of 90`}
+              </h2>
+              <p className="mt-1 text-sm text-ink-400">
+                {fmt(plan.startDay, { month: "short", day: "numeric", year: "numeric" })} →{" "}
+                {fmt(plan.endDay, { month: "short", day: "numeric", year: "numeric" })}
+              </p>
             </div>
+            <Restart onRestart={() => start(true)} />
           </div>
-        ))}
+          {errLine}
+
+          <div className="grid gap-6 sm:grid-cols-2 2xl:grid-cols-4">
+            {monthGrid(plan.startDay, plan.endDay).map((m) => (
+              <div key={m.key}>
+                <h3 className="mb-2 font-display text-sm font-bold tracking-[0.2em] text-ink-300 uppercase">
+                  {fmt(m.key, { month: "long", year: "numeric" })}
+                </h3>
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {WEEKDAYS.map((w) => (
+                    <span key={w} aria-hidden className="pb-1 font-display text-[0.65rem] font-bold tracking-widest text-ink-500 uppercase">
+                      {w}
+                    </span>
+                  ))}
+                  {m.cells.map((date, i) => {
+                    const d = date ? byDate.get(date) : undefined;
+                    if (!d)
+                      return (
+                        <span key={date ?? `pad${i}`} aria-hidden className="grid aspect-square place-items-center text-xs text-ink-700">
+                          {date ? utc(date).getUTCDate() : ""}
+                        </span>
+                      );
+                    const today = d.date === plan.today;
+                    const sel = d.n === current;
+                    return (
+                      <button
+                        key={date}
+                        type="button"
+                        aria-pressed={sel}
+                        onClick={() => setSelected(d.n)}
+                        className={`plan-day relative flex aspect-square flex-col items-center justify-center rounded-md border text-xs transition-colors ${
+                          sel
+                            ? "border-signal bg-signal/15 text-ink-100"
+                            : today
+                              ? "border-signal/60 text-ink-100"
+                              : "border-ink-800 text-ink-400 hover:border-ink-500"
+                        } ${d.mood === "starry" ? "shadow-[inset_0_0_12px_color-mix(in_srgb,var(--gold)_25%,transparent)]" : ""}`}
+                      >
+                        <span aria-hidden className={`leading-none ${today ? "font-bold text-signal" : ""}`}>
+                          {utc(d.date).getUTCDate()}
+                        </span>
+                        {d.mood ? <Face day={d} live={today} /> : <span className="sr-only">{`${fmt(d.date)}, day ${d.n}`}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {day && <DayChecklist day={day} plan={plan} />}

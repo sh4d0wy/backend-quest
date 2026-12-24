@@ -41,3 +41,13 @@ export function buildPlan(startDay: string, today: string, subjects: Unit[][]) {
   };
 }
 export type Plan = ReturnType<typeof buildPlan>;
+
+/** `PUT /api/plan` body: empty or `{}` = no reset, `{ reset: boolean }` = that; anything else (bad JSON, non-object, non-boolean reset) = null (400). */
+export function parseResetBody(text: string): boolean | null {
+  if (!text.trim()) return false;
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { return null; }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const { reset } = body as { reset?: unknown };
+  return reset === undefined ? false : typeof reset === "boolean" ? reset : null;
+}

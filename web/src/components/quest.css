@@ -555,4 +555,179 @@
 :is(.mood-live, .plan-day:hover > .mood, .plan-day[aria-pressed="true"] > .mood).mood-starry::after {
   animation-iteration-count: infinite;
 }
+
+/* Goku avatar (D58, D59): pixel sprite strips stepped through by background-position; --aura is the form colour.
+   Under reduced motion the strips have no fill mode, so the sprite rests on its first frame. */
+/* 3x on phones (widest frame 76 px = 228 px in about 238 px of room at 320 px wide), 4x from sm, where the card has 304 px or more. */
+.sprite-stage {
+  --px: 3px;
+}
+@media (width >= 40rem) {
+  .sprite-stage {
+    --px: 4px;
+  }
+}
+.sprite {
+  position: relative;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: sprite-idle var(--dur) steps(var(--frames)) infinite;
+}
+.sprite.acting {
+  animation: sprite-act var(--dur) steps(var(--frames)) var(--act-delay, 0s) 1;
+}
+@keyframes sprite-idle {
+  to {
+    background-position: calc(-1 * var(--strip-w)) 0;
+  }
+}
+@keyframes sprite-act {
+  to {
+    background-position: calc(-1 * var(--strip-w)) 0;
+  }
+}
+@keyframes aura {
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05, 1.1);
+  }
+}
+@keyframes aura-flare {
+  30% {
+    opacity: 1;
+    transform: scale(1.35, 1.5);
+    filter: blur(5px) brightness(1.6);
+  }
+}
+.aura {
+  position: absolute;
+  inset: 12% 8% -4%;
+  border-radius: 50% 50% 45% 45%;
+  /* each power star (--power 0-5) brightens it a step */
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura) calc(40% + var(--power, 0) * 8%), transparent),
+    color-mix(in srgb, var(--aura) calc(12% + var(--power, 0) * 3%), transparent) 65%,
+    transparent
+  );
+  filter: blur(10px);
+  transform-origin: 50% 100%;
+  animation: aura 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.aura.aura-flare {
+  animation: aura-flare 1.2s ease-out;
+}
+/* Transformation popup: old form, white flash with an aura burst, new form powering up, rays and the title stamp. */
+.tf-dialog::backdrop {
+  background: color-mix(in srgb, var(--void) 88%, transparent);
+  backdrop-filter: blur(4px);
+}
+@keyframes tf-flash {
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes tf-out {
+  to {
+    opacity: 0;
+    transform: scale(1.1);
+    filter: brightness(3);
+  }
+}
+@keyframes tf-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+    filter: brightness(3);
+  }
+}
+@keyframes tf-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.tf-flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: tf-flash 0.7s ease-out 1s both;
+}
+.tf-old {
+  animation: tf-out 0.35s ease-in 1s both;
+}
+.tf-new {
+  animation: tf-in 0.4s ease-out 1.15s both;
+}
+.tf-burst {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff, var(--aura) 40%, transparent);
+  animation: tf-burst 0.9s ease-out 1s both;
+  pointer-events: none;
+}
+.tf-rays {
+  position: absolute;
+  inset: -60%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--aura) 22%, transparent) 0 6deg, transparent 6deg 24deg);
+  mask-image: radial-gradient(circle, #000 15%, transparent 60%);
+  animation: rays 1.8s ease-out 1.1s both;
+  pointer-events: none;
+}
+.tf-text {
+  animation: stamp 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 1.4s both;
+}
+/* Lightning cracking around the new form from the flash on, while the popup is open; behind the sprite, clipped by the panel.
+   Every keyframe ends invisible, so the reduced-motion rule (one 0.01 ms run, fill both) leaves no bolts. */
+@keyframes tf-bolt {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 0.15;
+  }
+  10% {
+    opacity: 1;
+  }
+  17% {
+    opacity: 0;
+  }
+}
+.tf-bolts {
+  position: absolute;
+  top: -14%;
+  left: -40%;
+  width: 180%;
+  height: 112%;
+  overflow: visible;
+  pointer-events: none;
+}
+.tf-bolt {
+  fill: none;
+  stroke: var(--aura);
+  stroke-width: 3;
+  stroke-linejoin: miter;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px var(--aura)) drop-shadow(0 0 14px var(--aura));
+  /* steps: each keyframe snaps on or off, lightning never fades */
+  animation: tf-bolt var(--t) steps(1, end) calc(1s + var(--d)) infinite both;
+}
+.tf-bolt:nth-child(odd) {
+  stroke: #fff;
+}
 }

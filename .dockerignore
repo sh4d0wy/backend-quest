@@ -7,3 +7,5 @@ topics_to_cover
 **/*.tsbuildinfo
 coverage
 .weekend-ref
+# Downloaded Goku sprite sheets (D58, D59): only the cut strips go into the image
+web/public/avatar/src

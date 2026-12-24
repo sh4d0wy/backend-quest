@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GlossaryProvider } from "@/components/Glossary";
 import { HeaderStats } from "@/components/HeaderStats";
+import { LevelUp } from "@/components/LevelUp";
 import { SyncToast } from "@/components/leetcode";
 import { NavLinks } from "@/components/NavLinks";
 import { UserMenu } from "@/components/UserMenu";
@@ -43,6 +44,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <GlossaryProvider>{children}</GlossaryProvider>
       </main>
       <SyncToast />
+      <LevelUp />
     </div>
   );
 }

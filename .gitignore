@@ -11,3 +11,5 @@ coverage/
 topics_to_cover/
 # Throwaway reference build of the weekend project, used to test content/weekend tasks (plan 0006); local only
 .weekend-ref/
+# Downloaded Goku sprite sheets (fan rips, Toei/Shueisha IP); only the cut strips in web/public/avatar/ are published
+web/public/avatar/src/
