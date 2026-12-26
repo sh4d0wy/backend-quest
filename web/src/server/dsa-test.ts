@@ -21,15 +21,15 @@ export type PoolProblem = { problemId: number; slug: string; title: string; diff
 export type DsaTestProblem = PoolProblem & { solvedAt: string | null };
 
 /**
- * The test's problems for a Saturday (D62/D63): min(4, pool), unsolved before solved, that week's chapters before earlier ones,
- * aiming for 1 easy / 2 medium / 1 hard, chapters taking turns. Returned easy, medium, hard (stable).
+ * The test's problems for a Saturday (D62/D63/D68): min(4, pool), pool = the unsolved (not in doneIds) test-only problems (testOnlyIds)
+ * of the read chapters; practice problems are never picked. Aiming for 1 easy / 2 medium / 1 hard, that week's chapters before
+ * earlier ones, chapters taking turns. May return fewer than 4, or none. Returned easy, medium, hard (stable).
  */
-export function pickProblems(saturday: string, read: DsaChapter[], problems: PoolProblem[], doneIds: Set<number>): PoolProblem[] {
+export function pickProblems(saturday: string, read: DsaChapter[], problems: PoolProblem[], doneIds: Set<number>, testOnlyIds: Set<number>): PoolProblem[] {
   const week = new Set(read.filter((c) => saturdayOf(c.readDay) === saturday).map((c) => c.slug));
   const earlier = new Set(read.filter((c) => c.readDay <= saturday && !week.has(c.slug)).map((c) => c.slug));
   const order = read.map((c) => c.slug);
-  const of = (chapters: Set<string>, solved: boolean) => problems.filter((p) => chapters.has(p.chapterSlug) && doneIds.has(p.problemId) === solved);
-  const [weekUnsolved, earlierUnsolved, solved] = [of(week, false), of(earlier, false), of(new Set([...week, ...earlier]), true)];
+  const of = (chapters: Set<string>) => problems.filter((p) => chapters.has(p.chapterSlug) && testOnlyIds.has(p.problemId) && !doneIds.has(p.problemId));
   const start = Math.floor(dayNumber(saturday) / 7); // rotates the first chapter weekly
 
   const picked: PoolProblem[] = [];
@@ -48,12 +48,11 @@ export function pickProblems(saturday: string, read: DsaChapter[], problems: Poo
       picked.push(next.p!);
     }
   };
-  fill(weekUnsolved, true);
-  fill(earlierUnsolved, true);
-  fill(weekUnsolved, false);
-  fill(earlierUnsolved, false);
-  fill(solved, true);
-  fill(solved, false);
+  const [weekGroup, earlierGroup] = [of(week), of(earlier)];
+  fill(weekGroup, true);
+  fill(earlierGroup, true);
+  fill(weekGroup, false);
+  fill(earlierGroup, false);
   return picked.toSorted((a, b) => (RANK[a.difficulty] ?? 3) - (RANK[b.difficulty] ?? 3));
 }
 

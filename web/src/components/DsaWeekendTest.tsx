@@ -78,7 +78,15 @@ export function announcement(t: DsaTest) {
   return "";
 }
 
-/** Why Start is unavailable, or null when it can be pressed. */
+/** How the test's XP splits (contracts.md: floor(xp / total) per solve, the remainder only when all are solved). */
+export function xpSplitLabel(total: number, xp: number) {
+  if (total <= 0) return "";
+  if (total === 1) return `+${xp} XP if you solve it`;
+  const per = Math.floor(xp / total);
+  return per * total === xp ? `+${per} XP per problem solved` : `+${per} XP per problem solved, +${xp} XP for all ${total}`;
+}
+
+/** Why Start is unavailable, or null when it can be pressed. "empty": every test problem of the chapters read by then is solved (D68). */
 export type StartBlock = "empty" | "running" | "unlinked" | null;
 export function startBlock(view: DsaWeekend, test: DsaTest): StartBlock {
   if (!test.problems.length) return "empty";
@@ -299,13 +307,26 @@ function ReadyBody({ view, test, onStarted }: { view: DsaView; test: DsaTest; on
   }
 
   if (block === "empty")
-    return <p className="text-ink-400">No problems to pick: the DSA chapters read by this Saturday have no practice problems.</p>;
+    return (
+      <div className="flex items-start gap-4">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-signal/40 bg-signal/10 text-signal">
+          <Check className="h-5 w-5" />
+        </span>
+        <p className="text-ink-300">
+          You&apos;ve solved every test problem of the DSA chapters read by this Saturday, so there is nothing left to test. Read the next chapter to unlock a
+          new test.{" "}
+          <Link href={skillMapHref("dsa")} className="font-semibold text-signal underline underline-offset-2">
+            Open the DSA skill map
+          </Link>
+        </p>
+      </div>
+    );
 
   return (
     <>
       <p className="text-ink-300">
-        {count(test.problems.length, "problem")} · {test.durationMin} minutes · titles appear when you start. Solve them on LeetCode in any language; accepted
-        submissions inside the window count.
+        {count(test.problems.length, "problem")} · {test.durationMin} minutes · {xpSplitLabel(test.problems.length, test.xp)}. {test.problems.length === 1 ? "The title appears" : "Titles appear"} when you start.
+        Solve {test.problems.length === 1 ? "it" : "them"} on LeetCode in any language; accepted submissions inside the window count.
       </p>
       <ol className="mt-4 space-y-2">
         {test.problems.map((p, i) => (
@@ -469,7 +490,7 @@ function FinishedBody({ test, celebrate }: { test: DsaTest; celebrate: boolean }
           <Bolt /> +{test.xpEarned ?? 0} XP
         </span>
       </div>
-      {!solved && <p className="mt-3 text-sm text-ink-400">No accepted submission inside the window this time. The problems stay in your problem book.</p>}
+      {!solved && <p className="mt-3 text-sm text-ink-400">No accepted submission inside the window this time. Unsolved test problems can come back in a later test.</p>}
       <ol className="mt-4 space-y-2">
         {test.problems.map((p, i) => (
           <ProblemCard key={p.slug ?? i} p={p} i={i} test={test} phase="finished" fresh={false} />
@@ -496,7 +517,11 @@ function TestRow({ view, test, open }: { view: DsaView; test: DsaTest; open: boo
 
   const sub =
     phase === "ready" ? (
-      `${count(test.problems.length, "problem")} · ${test.durationMin} min · not started`
+      test.problems.length ? (
+        `${count(test.problems.length, "problem")} · ${test.durationMin} min · not started`
+      ) : (
+        "Every test problem solved"
+      )
     ) : phase === "running" ? (
       <>
         <span className="font-semibold text-danger">Running</span>
@@ -539,7 +564,7 @@ function TestRow({ view, test, open }: { view: DsaView; test: DsaTest; open: boo
             {test.status === "finished" ? (
               <span className="shrink-0 font-display text-sm font-bold text-gold">+{test.xpEarned ?? 0} XP</span>
             ) : (
-              <XpChip xp={test.xp} className="shrink-0 text-sm" />
+              test.problems.length > 0 && <XpChip xp={test.xp} className="shrink-0 text-sm" />
             )}
           </>
         }
@@ -573,8 +598,8 @@ export function DsaWeekendTests() {
         <p className="font-display text-xs font-bold tracking-[0.3em] text-signal uppercase">Boss fight · against the clock</p>
         <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">DSA weekend test</h1>
         <p className="mt-3 text-lg text-ink-300">
-          Four LeetCode problems from the DSA chapters you&apos;ve read, 90 minutes. Start the clock, solve them on LeetCode, and your accepted submissions
-          tick here.
+          Up to four LeetCode problems you haven&apos;t solved, from a test set kept apart from the chapters&apos; practice problems, for the DSA chapters
+          you&apos;ve read. 90 minutes: start the clock, solve them on LeetCode, and your accepted submissions tick here.
         </p>
       </header>
 
@@ -588,7 +613,7 @@ export function DsaWeekendTests() {
           </p>
           {nothingRead ? (
             <p className="text-sm text-ink-300">
-              DSA chapters you read by then become your first test: their LeetCode problems, against the clock.{" "}
+              DSA chapters you read by then become your first test: unsolved LeetCode problems on their topics, against the clock.{" "}
               <Link href={skillMapHref("dsa")} className="font-semibold text-signal underline underline-offset-2">
                 Open the DSA skill map
               </Link>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseProblems } from "./problems";
+import { parseProblems, parseTestProblems } from "./problems";
 
 const topics = ["hash-maps", "two-pointers"];
 const nc = (n: number, chapter = "hash-maps") =>
@@ -49,4 +49,27 @@ test("rejects a NeetCode 150 count other than 150", () => {
 
 test("rejects a non-array file", () => {
   assert.throws(() => parseProblems("{}", topics), /must be an array/);
+});
+
+test("test-only problems (D65): no neetcode150, position after the chapter's practice problems, missing file = none", () => {
+  const practice = [{ slug: "two-sum", chapter: "hash-maps" }, { slug: "group-anagrams", chapter: "hash-maps" }];
+  const list = [
+    { slug: "contains-duplicate-ii", title: "Contains Duplicate II", difficulty: "easy", chapter: "hash-maps" },
+    { slug: "valid-palindrome-ii", title: "Valid Palindrome II", difficulty: "medium", chapter: "two-pointers" },
+    { slug: "isomorphic-strings", title: "Isomorphic Strings", difficulty: "easy", chapter: "hash-maps" },
+  ];
+  const out = parseTestProblems(JSON.stringify(list), topics, practice);
+  assert.deepEqual(out[0], { slug: "contains-duplicate-ii", title: "Contains Duplicate II", chapter: "hash-maps", difficulty: "easy", neetcode150: false, xp: 10, position: 2 });
+  assert.deepEqual(out.map((p) => p.position), [2, 0, 3]);
+  assert.deepEqual(parseTestProblems(null, topics, practice), []);
+});
+
+test("test-only problems: rejects a practice slug, a duplicate, a bad difficulty and a non-DSA chapter", () => {
+  const ok = { slug: "contains-duplicate-ii", title: "Contains Duplicate II", difficulty: "easy", chapter: "hash-maps" };
+  const parseT = (list: unknown[]) => parseTestProblems(JSON.stringify(list), topics, [{ slug: "two-sum", chapter: "hash-maps" }]);
+  assert.throws(() => parseT([{ ...ok, slug: "two-sum" }]), /"two-sum" is also in content\/problems.json/);
+  assert.throws(() => parseT([ok, ok]), /duplicate slug/);
+  assert.throws(() => parseT([{ ...ok, difficulty: "insane" }]), /difficulty must be/);
+  assert.throws(() => parseT([{ ...ok, chapter: "idempotency" }]), /content\/test-problems.json\[0\].*not a topic of a dsa category/);
+  assert.throws(() => parseT([{ ...ok, chapter: "no-such-topic" }]), /not a topic of a dsa category/);
 });

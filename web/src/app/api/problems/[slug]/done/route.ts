@@ -12,7 +12,7 @@ export const PUT = route(async (req, ctx: SlugCtx, userId) => {
   const done = (body as { done?: unknown } | null)?.done;
   if (typeof done !== "boolean") throw new ApiError(400, "bad_request", "Body must be JSON { done: boolean }");
   const [p] = await db.select().from(problems).where(eq(problems.slug, slug));
-  if (!p) throw notFound("Problem");
+  if (!p || p.testOnly) throw notFound("Problem"); // test-only problems can't be marked by hand (D65)
   await assertUnlocked(userId, p.chapterId);
   if (!done) {
     await db.delete(problemProgress).where(and(eq(problemProgress.userId, userId), eq(problemProgress.problemId, p.id)));
