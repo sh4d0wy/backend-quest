@@ -44,14 +44,17 @@ export async function assertUnlocked(userId: string, chapterId: number) {
   if ((await courseChapters(userId)).find((r) => r.id === chapterId)?.locked) throw new ApiError(403, "locked", "Finish the previous chapter first");
 }
 
-/** The problems of these chapters in order, as the contract's `Problem` (done = by this user) plus their chapterId. */
-export async function problemsOf(userId: string, chapterIds: number[]) {
+/**
+ * The problems of these chapters in order, as the contract's `Problem` (done = by this user) plus their chapterId.
+ * Practice problems only, unless `withTestOnly` (the DSA weekend test pool, D65): test-only ones never reach the curriculum.
+ */
+export async function problemsOf(userId: string, chapterIds: number[], withTestOnly = false) {
   if (!chapterIds.length) return [];
   const rows = await db.select({ p: problems, doneAt: problemProgress.doneAt }).from(problems)
     .leftJoin(problemProgress, and(eq(problemProgress.problemId, problems.id), eq(problemProgress.userId, userId)))
-    .where(inArray(problems.chapterId, chapterIds)).orderBy(asc(problems.position));
+    .where(and(inArray(problems.chapterId, chapterIds), withTestOnly ? undefined : eq(problems.testOnly, false))).orderBy(asc(problems.position));
   return rows.map(({ p, doneAt }) => ({
-    problemId: p.id, chapterId: p.chapterId, doneAt,
+    problemId: p.id, chapterId: p.chapterId, doneAt, testOnly: p.testOnly,
     problem: { slug: p.slug, title: p.title, difficulty: p.difficulty, url: problemUrl(p.slug), neetcode150: p.neetcode150, xp: p.xp, done: doneAt !== null },
   }));
 }

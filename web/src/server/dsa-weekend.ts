@@ -41,15 +41,18 @@ async function getAttempt(userId: string, saturday: string) {
   return row;
 }
 
-/** The problems of the read DSA chapters (problem order) and which of them the user has done. */
+/** The problems of the read DSA chapters, test-only ones included (problem order), which the user has done, and which are test-only (only those are picked, D68). */
 async function pool(userId: string, read: Read) {
   const slugOf = new Map(read.map((c) => [c.id, c.slug]));
-  const rows = await problemsOf(userId, read.map((c) => c.id));
+  const rows = await problemsOf(userId, read.map((c) => c.id), true);
   return {
     problems: rows.map((r) => ({ problemId: r.problemId, slug: r.problem.slug, title: r.problem.title, difficulty: r.problem.difficulty, chapterSlug: slugOf.get(r.chapterId)! })),
     done: new Set(rows.filter((r) => r.doneAt).map((r) => r.problemId)),
+    testOnly: new Set(rows.filter((r) => r.testOnly).map((r) => r.problemId)),
   };
 }
+
+const NOTHING_LEFT = "You've solved every test problem of the DSA chapters read by this Saturday: read the next chapter to unlock a new test";
 
 const result = (ctx: Ctx, attempt: Attempt, xpAwarded: number) =>
   ({ ...toDsaTest(ctx.saturdays.indexOf(attempt.saturday) + 1, attempt.saturday, attempt, [], ctx.title), xpAwarded, now: new Date().toISOString() });
@@ -106,7 +109,7 @@ export async function getDsaWeekend(userId: string) {
     attempts = await all();
   }
   const byDay = new Map(attempts.map((a) => [a.saturday, a]));
-  const { problems, done } = ctx.saturdays.some((s) => !byDay.has(s)) ? await pool(userId, ctx.read) : { problems: [], done: new Set<number>() };
+  const { problems, done, testOnly } = ctx.saturdays.some((s) => !byDay.has(s)) ? await pool(userId, ctx.read) : { problems: [], done: new Set<number>(), testOnly: new Set<number>() };
   const next = saturdayOf(addDays(ctx.today, 1));
   return {
     linked: name !== null,
@@ -114,7 +117,7 @@ export async function getDsaWeekend(userId: string) {
     running: attempts.find((a) => !a.finishedAt)?.saturday ?? null,
     tests: ctx.saturdays.map((s, i) => {
       const attempt = byDay.get(s);
-      return toDsaTest(i + 1, s, attempt, attempt ? [] : pickProblems(s, ctx.read, problems, done), ctx.title);
+      return toDsaTest(i + 1, s, attempt, attempt ? [] : pickProblems(s, ctx.read, problems, done, testOnly), ctx.title);
     }).reverse(),
     now: new Date().toISOString(),
   };
@@ -126,9 +129,9 @@ export async function startDsaTest(userId: string, saturday: string) {
   const existing = await getAttempt(userId, saturday);
   if (existing) return result(ctx, existing, 0);
   if (!(await username(userId))) throw noUsername();
-  const { problems, done } = await pool(userId, ctx.read);
-  const pick = pickProblems(saturday, ctx.read, problems, done);
-  if (!pick.length) throw new ApiError(400, "bad_request", "This DSA test has no problems");
+  const { problems, done, testOnly } = await pool(userId, ctx.read);
+  const pick = pickProblems(saturday, ctx.read, problems, done, testOnly);
+  if (!pick.length) throw new ApiError(400, "bad_request", NOTHING_LEFT);
   const { startedAt, endsAt } = testWindow(new Date());
   // No conflict target: catches both the PK (a concurrent start of this test) and the one-running partial index (another test runs).
   const [row] = await db.insert(dsaTestAttempts).values({ userId, saturday, startedAt, endsAt, problems: pick.map((p) => ({ ...p, solvedAt: null })) })

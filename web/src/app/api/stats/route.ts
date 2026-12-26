@@ -24,7 +24,8 @@ export const GET = route(async (_req, _ctx, userId) => {
     db.select({
       total: count(), done: countIf(sql`${problemProgress.problemId} is not null`),
       ncTotal: countIf(sql`${problems.neetcode150}`), ncDone: countIf(sql`${problems.neetcode150} and ${problemProgress.problemId} is not null`),
-    }).from(problems).leftJoin(problemProgress, and(eq(problemProgress.problemId, problems.id), eq(problemProgress.userId, userId))),
+    }).from(problems).leftJoin(problemProgress, and(eq(problemProgress.problemId, problems.id), eq(problemProgress.userId, userId)))
+      .where(eq(problems.testOnly, false)), // practice problems only (D65)
   ]);
   const today = dayOf();
   const { current, longest, activeToday } = computeStreak(days.map((d) => d.day), today);

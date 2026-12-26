@@ -1,6 +1,6 @@
 // Syncs content metadata into the DB, upserting by slug. Re-runnable. Never deletes a row that has learner state (D9):
 // stale rows without it are deleted, stale rows with it stay (chapters become unavailable).
-// Sources: content/subjects.json, content/categories.json, content/problems.json, the topic tables in .claude/context/curriculum.md (all topics, written or not),
+// Sources: content/subjects.json, content/categories.json, content/problems.json, content/test-problems.json (optional), the topic tables in .claude/context/curriculum.md (all topics, written or not),
 // chapter frontmatter (wins over curriculum.md), content/glossary.json, exercise problem.md frontmatter + tests.json.
 // content/weekend/*.md is only validated: the API reads those files directly.
 import { readdir, readFile } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { and, eq, exists, inArray, not, notInArray, sql } from "drizzle-orm";
 import { loadExercise } from "judge";
 import { CONTENT_DIR, REPO_ROOT, SLUG, WEEKEND_DIR, chapterFile, exerciseDir, readIfExists, splitFrontmatter, weekendFile } from "../server/content";
 import { parseGlossary } from "../server/glossary";
-import { NEETCODE_150, parseProblems } from "../server/problems";
+import { NEETCODE_150, parseProblems, parseTestProblems } from "../server/problems";
 import { parseWeekendFile } from "../server/weekend";
 import { db } from "./index";
 import { categories, chapterProgress, chapters, exercises, problemProgress, problems, solutionReveals, subjects, submissions, xpEvents } from "./schema";
@@ -123,7 +123,12 @@ async function main() {
   const files = await readChapterFiles(catSlugs);
   const exs = await readExerciseDirs(new Set(files.keys()));
   const dsaCats = new Set(cats.filter((c) => c.subject === "dsa").map((c) => c.slug));
-  const probs = parseProblems(await readIfExists(join(CONTENT_DIR, "problems.json")), topics.filter((t) => dsaCats.has(t.category)).map((t) => t.slug));
+  const dsaTopics = topics.filter((t) => dsaCats.has(t.category)).map((t) => t.slug);
+  const practice = parseProblems(await readIfExists(join(CONTENT_DIR, "problems.json")), dsaTopics);
+  const testText = await readIfExists(join(CONTENT_DIR, "test-problems.json"));
+  const testOnly = parseTestProblems(testText, dsaTopics, practice);
+  // One upsert for both files, so a slug that moves between them flips test_only (D65).
+  const probs = [...practice.map((p) => ({ ...p, testOnly: false })), ...testOnly.map((p) => ({ ...p, testOnly: true }))];
   const glossary = parseGlossary(await readIfExists(join(CONTENT_DIR, "glossary.json")), topics.map((t) => t.slug));
   const backendCats = new Set(cats.filter((c) => c.subject === "backend").map((c) => c.slug));
   const noWeekend = await checkWeekendFiles(topics.filter((t) => backendCats.has(t.category)).map((t) => t.slug));
@@ -167,8 +172,8 @@ async function main() {
 
     if (probs.length) {
       await tx.insert(problems)
-        .values(probs.map((p) => ({ slug: p.slug, chapterId: ids.get(p.chapter)!, title: p.title, difficulty: p.difficulty, position: p.position, neetcode150: p.neetcode150, xp: p.xp })))
-        .onConflictDoUpdate({ target: problems.slug, set: { chapterId: sql`excluded.chapter_id`, title: sql`excluded.title`, difficulty: sql`excluded.difficulty`, position: sql`excluded.position`, neetcode150: sql`excluded.neetcode150`, xp: sql`excluded.xp`, updatedAt: sql`now()` } });
+        .values(probs.map((p) => ({ slug: p.slug, chapterId: ids.get(p.chapter)!, title: p.title, difficulty: p.difficulty, position: p.position, neetcode150: p.neetcode150, testOnly: p.testOnly, xp: p.xp })))
+        .onConflictDoUpdate({ target: problems.slug, set: { chapterId: sql`excluded.chapter_id`, title: sql`excluded.title`, difficulty: sql`excluded.difficulty`, position: sql`excluded.position`, neetcode150: sql`excluded.neetcode150`, testOnly: sql`excluded.test_only`, xp: sql`excluded.xp`, updatedAt: sql`now()` } });
     }
 
     // Stale rows: delete only those without learner state; the FKs (NO ACTION) back this up.
@@ -195,7 +200,8 @@ async function main() {
     await tx.delete(categories).where(not(inArray(categories.slug, [...catSlugs]))); // nothing references categories
     await tx.delete(subjects).where(not(inArray(subjects.slug, subs.map((s) => s.slug)))); // every category's subject is in the file
 
-    console.log(`db:seed: ${subs.length} subjects, ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises, ${probs.length} problems (${probs.length ? NEETCODE_150 : 0} NeetCode 150)`);
+    console.log(`db:seed: ${subs.length} subjects, ${cats.length} categories, ${chapterRows.length} chapters (${files.size} available), ${exs.length} exercises, ${practice.length} problems (${practice.length ? NEETCODE_150 : 0} NeetCode 150), ${testOnly.length} test-only problems`);
+    if (testText === null) console.warn("db:seed: content/test-problems.json is missing: DSA weekend tests only have practice problems");
     if (deletedEx.length || deletedCh.length || deletedP.length) console.log(`db:seed: deleted stale rows without progress: ${[...deletedEx, ...deletedP, ...deletedCh].map((r) => r.slug).join(", ")}`);
     if (glossary.missing.length) console.warn(`db:seed: ${glossary.missing.length} topics have no glossary definition: ${glossary.missing.join(", ")}`);
     if (noWeekend.length) console.warn(`db:seed: ${noWeekend.length} Backend topics have no weekend file: ${noWeekend.join(", ")}`);

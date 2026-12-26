@@ -104,7 +104,7 @@ export const exercises = pgTable("exercises", {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [index().on(t.chapterId)]);
 
-// DSA LeetCode problems, synced from content/problems.json; slug = LeetCode titleSlug.
+// DSA LeetCode problems, synced from content/problems.json and content/test-problems.json (testOnly, D65); slug = LeetCode titleSlug.
 export const problems = pgTable("problems", {
   id: serial().primaryKey(),
   slug: text().notNull().unique(),
@@ -113,6 +113,7 @@ export const problems = pgTable("problems", {
   difficulty: text().notNull(), // easy | medium | hard
   position: integer().notNull(), // order within its chapter = file order
   neetcode150: boolean().notNull().default(false),
+  testOnly: boolean().notNull().default(false), // DSA weekend tests only: never in practice, problem books, stats, plan or the manual mark
   xp: integer().notNull(),
   createdAt: createdAt(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
