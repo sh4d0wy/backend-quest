@@ -17,6 +17,7 @@ import {
   skewOf,
   solvedAfter,
   startBlock,
+  xpSplitLabel,
 } from "./DsaWeekendTest";
 
 const T0 = Date.parse("2026-12-26T14:00:00Z");
@@ -119,6 +120,23 @@ test("labels: result and live-region text come from status and xpEarned", () => 
   assert.equal(announcement(makeTest({ status: "ready" })), "");
 });
 
+test("labels: shorter tests (1-3 problems, D68) count what they have", () => {
+  const one = makeTest({ status: "finished", xpEarned: 100, problems: [prob("medium", iso(T0 + MIN))] });
+  assert.equal(resultLabel(one), "1/1 solved · +100 XP");
+  assert.equal(announcement(one), "Test 2 finished: 1 of 1 solved, +100 XP");
+  const three = makeTest({ problems: [prob("easy", iso(T0 + MIN)), prob("medium"), prob("hard")] });
+  assert.equal(announcement(three), "Test 2: 1 of 3 solved");
+  assert.equal(resultLabel({ ...three, status: "finished", xpEarned: 33 }), "1/3 solved · +33 XP");
+});
+
+test("xpSplitLabel: floor share per solve, the remainder only for all", () => {
+  assert.equal(xpSplitLabel(4, 100), "+25 XP per problem solved");
+  assert.equal(xpSplitLabel(3, 100), "+33 XP per problem solved, +100 XP for all 3");
+  assert.equal(xpSplitLabel(2, 100), "+50 XP per problem solved");
+  assert.equal(xpSplitLabel(1, 100), "+100 XP if you solve it");
+  assert.equal(xpSplitLabel(0, 100), "");
+});
+
 test("startBlock and shouldPoll", () => {
   const ready = makeTest({ status: "ready", saturday: "2026-12-19", startedAt: null, endsAt: null });
   const running = makeTest();
@@ -126,7 +144,11 @@ test("startBlock and shouldPoll", () => {
   assert.equal(startBlock(view([running, ready]), ready), "running");
   assert.equal(startBlock(view([ready], { linked: false }), ready), "unlinked");
   assert.equal(startBlock(view([running, ready], { linked: false }), ready), "running");
-  assert.equal(startBlock(view([ready]), { ...ready, problems: [] }), "empty");
+  // every test problem of the chapters read by then is solved: no Start, even while another test runs or when unlinked
+  const empty = { ...ready, problems: [] };
+  assert.equal(startBlock(view([empty]), empty), "empty");
+  assert.equal(startBlock(view([running, empty]), empty), "empty");
+  assert.equal(startBlock(view([empty], { linked: false }), empty), "empty");
   assert.equal(shouldPoll(view([running]), running), true);
   assert.equal(shouldPoll(view([running], { linked: false }), running), false);
   assert.equal(shouldPoll(view([ready]), ready), false);
