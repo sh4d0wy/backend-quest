@@ -6,27 +6,11 @@ import useSWR, { useSWRConfig } from "swr";
 import { fetcher, postJson, type Weekend, type WeekendTest } from "./api";
 import { Markdown } from "./Markdown";
 import { utc } from "./PlanCalendar";
-import { Bolt, Check, ConfirmBox, LoadError, Loading, Lock, MustBadge, XpChip } from "./ui";
+import { Bolt, Check, ConfirmBox, Fold, LoadError, Loading, Lock, MustBadge, XpChip } from "./ui";
 
 const WEEKEND = "/api/weekend";
 const day = (d: string, o?: Intl.DateTimeFormatOptions) => utc(d).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", ...o });
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-
-/** A collapsible panel. The body renders only while open: 129 tasks add up, and Mermaid can't measure hidden text. */
-function Fold({ defaultOpen, summary, children }: { defaultOpen: boolean; summary: React.ReactNode; children: React.ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className={`panel rounded-xl ${open ? "panel-ticks" : ""}`}>
-      <summary className="group flex cursor-pointer list-none items-center gap-4 rounded-xl p-4 sm:px-6 [&::-webkit-details-marker]:hidden">
-        {summary}
-        <span aria-hidden className={`text-xl text-ink-500 transition group-hover:text-signal ${open ? "rotate-90" : ""}`}>
-          ›
-        </span>
-      </summary>
-      {open && <div className="border-t border-ink-800 p-4 sm:p-6">{children}</div>}
-    </details>
-  );
-}
 
 /** "Mark done" with an inline confirm: self-reported, once, can't be undone (D48). */
 function MarkDone({ test }: { test: WeekendTest }) {

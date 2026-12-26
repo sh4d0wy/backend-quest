@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import useSWR, { mutate } from "swr";
-import { fetcher, type LeetCodeAccount, postJson, putJson, type SyncResult } from "./api";
+import { DSA_WEEKEND, fetcher, type LeetCodeAccount, postJson, putJson, type SyncResult } from "./api";
 import { Bolt } from "./ui";
 
 const ACCOUNT = "/api/leetcode";
@@ -97,6 +97,7 @@ export function LeetCodePanel() {
       await mutate(ACCOUNT, await putJson<LeetCodeAccount>(ACCOUNT, { username }), { revalidate: false });
       setName("");
       refreshProgress(); // linking syncs on the server
+      mutate(DSA_WEEKEND); // `linked` gates the DSA weekend test (Start, polling); not in refreshProgress, which runs after every 15 s check
     } catch (e) {
       setErr((e as Error).message);
     } finally {

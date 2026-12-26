@@ -134,6 +134,43 @@ export interface WeekendTest {
   tasks: { slug: string; title: string; must: boolean; markdown: string }[]; // course order; [] in a week without reading
   questions: { slug: string; title: string; question: string }[];
 }
+/** GET /api/weekend/dsa: the timed DSA weekend tests on LeetCode (D62). */
+export interface DsaWeekend {
+  linked: boolean; // a LeetCode username is linked (needed to start and to check)
+  next: { saturday: string; topics: number }; // the first Saturday after today; topics = DSA chapters read so far in its week
+  running: string | null; // the Saturday of the running test, else null
+  tests: DsaTest[]; // open tests, newest first
+  now: string; // server time (ISO), to correct the client's countdown
+}
+export interface DsaTest {
+  n: number; // numbered apart from the Backend tests
+  saturday: string;
+  status: "ready" | "running" | "finished";
+  durationMin: number; // 90
+  xp: number; // 100, split over the problems
+  startedAt: string | null; // null while ready
+  endsAt: string | null; // startedAt + 90 min
+  finishedAt: string | null;
+  checkedAt: string | null; // the last LeetCode check (successful or not)
+  lastError: string | null; // the last check's failure; null after a successful check
+  xpEarned: number | null; // the test's own XP once finished, null before
+  problems: DsaTestProblem[]; // easy, medium, hard order
+}
+export interface DsaTestProblem {
+  slug: string | null; // slug, title and url are null while ready (hidden until Start)
+  title: string | null;
+  url: string | null;
+  difficulty: Difficulty;
+  chapter: { slug: string; title: string };
+  solvedAt: string | null; // the LeetCode AC time inside the test window
+}
+/** POST /api/weekend/dsa/<saturday>/start and /check. */
+export type DsaTestResult = DsaTest & { xpAwarded: number; now: string };
+
+export const DSA_WEEKEND = "/api/weekend/dsa";
+export const startDsaTest = (saturday: string) => postJson<DsaTestResult>(`${DSA_WEEKEND}/${saturday}/start`);
+export const checkDsaTest = (saturday: string) => postJson<DsaTestResult>(`${DSA_WEEKEND}/${saturday}/check`);
+
 export interface SubmitResponse {
   submissionId: number;
   result: JudgeResult;
