@@ -33,10 +33,10 @@ export async function courseChapters(userId: string) {
   return rows.map((r) => ({ ...r, unlocked: unlocked.has(r.id), locked: !unlocked.has(r.id) }));
 }
 
-/** The Backend chapters the user has read, in course order, for the weekend tests (D48). */
-export async function readBackendTopics(userId: string) {
-  return (await courseChapters(userId)).flatMap(({ subject, slug, title, must, readAt }) =>
-    subject === "backend" && readAt ? [{ slug, title, must, readAt, readDay: dayOf(readAt) }] : []);
+/** The chapters of a subject the user has read, in course order, for the weekend tests (Backend D48, DSA D62). */
+export async function readTopics(userId: string, subject: "backend" | "dsa") {
+  return (await courseChapters(userId)).flatMap(({ id, subject: s, slug, title, must, readAt }) =>
+    s === subject && readAt ? [{ id, slug, title, must, readAt, readDay: dayOf(readAt) }] : []);
 }
 
 /** Throws 403 `locked` if the chapter is locked for the user (D20). */
@@ -51,7 +51,7 @@ export async function problemsOf(userId: string, chapterIds: number[]) {
     .leftJoin(problemProgress, and(eq(problemProgress.problemId, problems.id), eq(problemProgress.userId, userId)))
     .where(inArray(problems.chapterId, chapterIds)).orderBy(asc(problems.position));
   return rows.map(({ p, doneAt }) => ({
-    chapterId: p.chapterId, doneAt,
+    problemId: p.id, chapterId: p.chapterId, doneAt,
     problem: { slug: p.slug, title: p.title, difficulty: p.difficulty, url: problemUrl(p.slug), neetcode150: p.neetcode150, xp: p.xp, done: doneAt !== null },
   }));
 }

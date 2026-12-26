@@ -1,6 +1,6 @@
 import { and, asc, eq, min } from "drizzle-orm";
 import { db } from "@/db";
-import { activityDays, chapterProgress, exercises, leetcodeAccount, problemProgress, solutionReveals, studyPlan, submissions, xpEvents } from "@/db/schema";
+import { activityDays, chapterProgress, dsaTestAttempts, exercises, leetcodeAccount, problemProgress, solutionReveals, studyPlan, submissions, xpEvents } from "@/db/schema";
 import { ApiError, route } from "@/server/http";
 import { buildPlan, parseResetBody, type Unit } from "@/server/plan";
 import { courseChapters, problemsOf } from "@/server/queries";
@@ -46,9 +46,10 @@ export const PUT = route(async (req, _ctx, userId) => {
   const startDay = dayOf();
   await db.transaction(async (tx) => {
     if (reset) {
-      // Order matters (READ COMMITTED): the first two deletes (link, submissions) wait for an in-flight LeetCode sync or judge result holding their row locks,
-      // so the later deletes run after it commits and also remove what it wrote; one starting afterwards finds its row gone and writes nothing.
-      for (const t of [leetcodeAccount, submissions, problemProgress, chapterProgress, solutionReveals, xpEvents, activityDays]) {
+      // Order matters (READ COMMITTED): the first deletes (link, DSA test attempts, submissions) wait for an in-flight LeetCode sync, DSA test check
+      // or judge result holding their row locks, so the later deletes run after it commits and also remove what it wrote; one starting afterwards
+      // finds its row gone and writes nothing. A DSA check locks the link before its attempt, the same order as here, so the two can't deadlock.
+      for (const t of [leetcodeAccount, dsaTestAttempts, submissions, problemProgress, chapterProgress, solutionReveals, xpEvents, activityDays]) {
         await tx.delete(t).where(eq(t.userId, userId));
       }
     }

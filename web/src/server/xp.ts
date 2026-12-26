@@ -9,7 +9,7 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * `at` = when it happened (LeetCode sync: the submission time), default now. Returns the XP awarded now.
  */
 export async function awardXp(tx: Tx, userId: string, { at, ...ev }: {
-  amount: number; reason: "chapter_read" | "exercise_solved" | "problem_done" | "weekend_done";
+  amount: number; reason: "chapter_read" | "exercise_solved" | "problem_done" | "weekend_done" | "dsa_test_done";
   chapterId?: number; exerciseId?: number; problemId?: number; weekend?: string; at?: Date;
 }) {
   const [row] = await tx.insert(xpEvents).values({ ...ev, userId, createdAt: at }).onConflictDoNothing().returning({ amount: xpEvents.amount });

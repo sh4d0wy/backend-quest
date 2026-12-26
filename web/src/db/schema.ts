@@ -1,8 +1,10 @@
 // Column names are camelCase here and snake_case in Postgres (casing: "snake_case" in drizzle.config.ts and ./index.ts).
 // FKs to content tables use the default ON DELETE NO ACTION on purpose: a content re-seed must never silently delete progress.
 // Every progress table has user_id -> user ON DELETE CASCADE (D35): deleting an account deletes its history.
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import type { JudgeResult } from "judge";
+import type { DsaTestProblem } from "../server/dsa-test";
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date());
@@ -174,14 +176,30 @@ export const xpEvents = pgTable("xp_events", {
   id: serial().primaryKey(),
   userId: userId(),
   amount: integer().notNull(),
-  reason: text().notNull(), // chapter_read | exercise_solved | problem_done | weekend_done
+  reason: text().notNull(), // chapter_read | exercise_solved | problem_done | weekend_done | dsa_test_done
   chapterId: integer().references(() => chapters.id),
   exerciseId: integer().references(() => exercises.id),
   problemId: integer().references(() => problems.id),
-  weekend: date(), // weekend_done only: the test's Saturday; this row is also the test's "done" record (D48)
+  weekend: date(), // weekend_done and dsa_test_done: the test's Saturday; a weekend_done row is also the test's "done" record (D48)
   createdAt: createdAt(),
 }, (t) => [
   // XP is awarded at most once per (user, reason, source), even under concurrent requests.
   // Named by hand: the generated name would exceed Postgres' 63 characters.
   unique("xp_events_once_unique").on(t.userId, t.reason, t.chapterId, t.exerciseId, t.problemId, t.weekend).nullsNotDistinct(),
+]);
+
+// One row per started DSA weekend test (D62): the problems are frozen at Start; finished_at null = running.
+export const dsaTestAttempts = pgTable("dsa_test_attempts", {
+  userId: userId(),
+  saturday: date().notNull(),
+  startedAt: timestamp({ withTimezone: true }).notNull(),
+  endsAt: timestamp({ withTimezone: true }).notNull(),
+  problems: jsonb().$type<DsaTestProblem[]>().notNull(),
+  checkedAt: timestamp({ withTimezone: true }), // last LeetCode check (claimed before the call: the 5 s floor)
+  lastError: text(),
+  finishedAt: timestamp({ withTimezone: true }),
+}, (t) => [
+  primaryKey({ columns: [t.userId, t.saturday] }),
+  // At most one running test per user, even under concurrent starts.
+  uniqueIndex("dsa_test_attempts_one_running").on(t.userId).where(sql`${t.finishedAt} is null`),
 ]);
