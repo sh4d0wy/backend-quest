@@ -250,19 +250,19 @@ export function Avatar() {
               {starPop ? `Power star ${starPop} of ${STARS}` : ""}
             </span>
             <p className="font-display text-sm font-bold text-gold">
-              <CountUp value={into} /> / {need} XP
+              <CountUp value={data.xp} /> / {nextForm.xp} XP
             </p>
             <div
               role="progressbar"
               aria-label={`XP to level ${level + 1}`}
               aria-valuemin={0}
-              aria-valuemax={need}
-              aria-valuenow={into}
+              aria-valuemax={nextForm.xp}
+              aria-valuenow={data.xp}
               className="h-2.5 overflow-hidden rounded-full border border-ink-700 bg-ink-900"
             >
               <div
                 className="h-full origin-left animate-[grow-x_1.1s_cubic-bezier(0.2,0.8,0.2,1)_0.15s_both] rounded-full bg-gold shadow-[0_0_10px_var(--gold)] transition-[width] duration-700"
-                style={{ width: `${(into / need) * 100}%` }}
+                style={{ width: `${(data.xp / nextForm.xp) * 100}%` }}
               />
             </div>
             <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-ink-400">
