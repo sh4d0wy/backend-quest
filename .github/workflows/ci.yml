@@ -44,3 +44,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build .
+
+  # CD (D69): a push to main that passes CI deploys to the Lightsail box (pm2 app `backendquest` behind nginx).
+  # Repo secrets: LIGHTSAIL_HOST, LIGHTSAIL_USER, LIGHTSAIL_SSH_KEY (private key), LIGHTSAIL_KNOWN_HOSTS (`ssh-keyscan <host>`).
+  deploy:
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy, cancel-in-progress: false }
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.LIGHTSAIL_USER }}@${{ secrets.LIGHTSAIL_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id && chmod 600 ~/.ssh/id
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id "$TARGET" bash -s <<'SH'
+          set -euo pipefail
+          # a non-interactive ssh shell skips the nvm lines in .bashrc
+          export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          cd ~/projects/backend-quest
+          git pull --ff-only origin main
+          pnpm install --frozen-lockfile
+          pnpm -F web db:migrate && pnpm -F web db:seed && pnpm -F web build
+          pm2 restart backendquest --update-env
+          SH
