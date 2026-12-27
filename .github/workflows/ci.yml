@@ -66,7 +66,7 @@ jobs:
           set -euo pipefail
           # a non-interactive ssh shell skips the nvm lines in .bashrc
           export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-          cd ~/projects/backendquest
+          cd ~/projects/backend-quest
           git pull --ff-only origin main
           pnpm install --frozen-lockfile
           pnpm -F web db:migrate && pnpm -F web db:seed && pnpm -F web build
