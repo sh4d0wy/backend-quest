@@ -161,6 +161,7 @@ Each agent edits only its own section. Task format: `- [ ] short task`, `- [~] i
 - [x] [reviewer -> content] C4: content/test-problems.json:274,444, `n-queens-ii` is the chapter's `solveNQueens` (grid-and-constraint-search.md:95) returning `res.length`, and `spiral-matrix-ii` is `spiralOrder` (matrix-manipulation.md:92) with a counter written where it now pushes, so a test can be passed by copying chapter code with a one-line change; replace both. While fixing, check each chapter's variation lines, complexity notes and code comments too, not only problem names (the misses above all sit there), and re-run check.py
 
 ## coordinator
+- [x] done: CD1 (branch feature/cd-and-xp-bar, D69): deploy job in ci.yml, on push to main after CI passes, SSH to Lightsail: pull, install, migrate, seed, build, pm2 restart backendquest
 - [x] done: D65 (user report: DSA tests only showed solved problems), tasks B8 + C4
 - [x] done: plan 0007 (DSA weekend test), branch `feature/dsa-weekend-test` off pulled `main` (D61 present), D62
 - [x] done: Plan 0006 step 1: `reviewer` agent (Opus, high effort, only committer; D47), weekend tests contract + D48
